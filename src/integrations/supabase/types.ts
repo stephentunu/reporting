@@ -14,7 +14,111 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_events: {
+        Row: {
+          action: string
+          actor_name: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          portal: string
+        }
+        Insert: {
+          action: string
+          actor_name?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          portal: string
+        }
+        Update: {
+          action?: string
+          actor_name?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          portal?: string
+        }
+        Relationships: []
+      }
+      claims_reports: {
+        Row: {
+          created_at: string
+          id: string
+          inpatient_claimed_total: number
+          inpatient_claims: Json
+          inpatient_pending_total: number
+          officer_id: string
+          officer_name: string
+          outpatient_claimed_total: number
+          outpatient_claims: Json
+          outpatient_pending_total: number
+          report_date: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inpatient_claimed_total?: number
+          inpatient_claims: Json
+          inpatient_pending_total?: number
+          officer_id: string
+          officer_name: string
+          outpatient_claimed_total?: number
+          outpatient_claims: Json
+          outpatient_pending_total?: number
+          report_date: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inpatient_claimed_total?: number
+          inpatient_claims?: Json
+          inpatient_pending_total?: number
+          officer_id?: string
+          officer_name?: string
+          outpatient_claimed_total?: number
+          outpatient_claims?: Json
+          outpatient_pending_total?: number
+          report_date?: string
+        }
+        Relationships: []
+      }
+      reception_reports: {
+        Row: {
+          admissions: Json
+          admissions_total: number
+          created_at: string
+          id: string
+          outpatients: Json
+          outpatients_total: number
+          receptionist_name: string
+          report_date: string
+          staff_id: string
+        }
+        Insert: {
+          admissions: Json
+          admissions_total?: number
+          created_at?: string
+          id?: string
+          outpatients: Json
+          outpatients_total?: number
+          receptionist_name: string
+          report_date: string
+          staff_id: string
+        }
+        Update: {
+          admissions?: Json
+          admissions_total?: number
+          created_at?: string
+          id?: string
+          outpatients?: Json
+          outpatients_total?: number
+          receptionist_name?: string
+          report_date?: string
+          staff_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
