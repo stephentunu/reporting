@@ -79,24 +79,9 @@ async function drawReportHeader(doc: jsPDF, opts: ReportHeaderOptions): Promise<
 }
 
 function drawMetaTable(doc: jsPDF, startY: number, cells: [string, string][]) {
-  autoTable(doc, {
-    startY,
-    body: cells,
-    theme: "plain",
-    styles: { fontSize: 9, cellPadding: 1.5, textColor: GRAY },
-    columnStyles: {
-      0: { fontStyle: "bold", textColor: DARK, cellWidth: 38 },
-      1: { textColor: DARK, cellWidth: 55 },
-      2: { fontStyle: "bold", textColor: DARK, cellWidth: 38 },
-      3: { textColor: DARK },
-    },
-    margin: { left: 14, right: 14 },
-  });
-  const y = lastTableY(doc, startY);
-  doc.setDrawColor(...LIGHT_FILL);
+  const panelTop = startY - 2;
   doc.setFillColor(...LIGHT_FILL);
-  doc.rect(14, startY - 2, 182, y - startY + 8, "F");
-  // Redraw table on top of the panel fill.
+  doc.rect(14, panelTop, 182, 14, "F");
   autoTable(doc, {
     startY,
     body: cells,
