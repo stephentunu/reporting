@@ -1,0 +1,455 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ClipboardList, FileDown, History, LayoutDashboard } from "lucide-react";
+
+import { PortalShell, type PortalSectionDef } from "@/components/portal-shell";
+import {
+  ReportPreviewDialog,
+  downloadReport,
+  formatTimestamp,
+  type ReportPreview,
+} from "@/components/report-preview-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  listAuditEvents,
+  listReceptionReports,
+  logAuditEvent,
+  insertReceptionReport,
+  type ReceptionReportRecord,
+} from "@/lib/reports";
+import {
+  ADMISSION_CATEGORIES,
+  OUTPATIENT_CATEGORIES,
+  getSession,
+  grandTotal,
+  parseCount,
+  todayIso,
+  type CountRow,
+} from "@/lib/portal-logic";
+import { buildReceptionReportPdf, reportFileName, type ReceptionReportData } from "@/lib/report-pdf";
+
+export const Route = createFileRoute("/reception-portal")({
+  ssr: false,
+  beforeLoad: () => {
+    const session = getSession();
+    if (!session || session.role !== "reception") throw redirect({ to: "/login" });
+  },
+  head: () => ({
+    meta: [
+      { title: "Reception Portal | KIJANAHERI REPORTS" },
+      {
+        name: "description",
+        content: "Daily reception workload and admission reporting for Kijanaheri Medical Center.",
+      },
+      { property: "og:title", content: "Reception Portal | KIJANAHERI REPORTS" },
+      {
+        property: "og:description",
+        content: "Daily reception workload and admission reporting for Kijanaheri Medical Center.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ReceptionPortal,
+});
+
+const SECTIONS: PortalSectionDef[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "entry", label: "Daily Entry Form", icon: ClipboardList },
+  { id: "history", label: "Submission History", icon: History },
+];
+
+function ReceptionPortal() {
+  const session = getSession();
+  const [section, setSection] = useState("dashboard");
+  const queryClient = useQueryClient();
+  const reports = useQuery({ queryKey: ["reception-reports"], queryFn: listReceptionReports });
+  const audit = useQuery({ queryKey: ["audit-events", "reception"], queryFn: () => listAuditEvents("reception") });
+  const [preview, setPreview] = useState<ReportPreview | null>(null);
+
+  if (!session) return null;
+
+  const refreshData = () => {
+    void queryClient.invalidateQueries({ queryKey: ["reception-reports"] });
+    void queryClient.invalidateQueries({ queryKey: ["audit-events", "reception"] });
+  };
+
+  return (
+    <PortalShell
+      session={session}
+      roleLabel="Receptionist"
+      portalName="Reception Portal"
+      sections={SECTIONS}
+      activeSection={section}
+      onSectionChange={setSection}
+      accent="orange"
+    >
+      {section === "dashboard" && <Dashboard reports={reports.data ?? []} audit={audit.data ?? []} />}
+      {section === "entry" && <EntryForm onSaved={refreshData} />}
+      {section === "history" && (
+        <HistoryView
+          reports={reports.data ?? []}
+          onPreview={(data) => setPreview(data)}
+        />
+      )}
+      <ReportPreviewDialog
+        preview={preview}
+        onClose={() => {
+          if (preview) URL.revokeObjectURL(preview.url);
+          setPreview(null);
+        }}
+      />
+    </PortalShell>
+  );
+}
+
+function MetricCard({ label, value, sub }: { label: string; value: string | number; sub: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+function Dashboard({ reports, audit }: { reports: ReceptionReportRecord[]; audit: Awaited<ReturnType<typeof listAuditEvents>> }) {
+  const today = todayIso();
+  const todays = useMemo(() => reports.filter((r) => r.report_date === today), [reports, today]);
+  const admissionsToday = todays.reduce((sum, r) => sum + r.admissions_total, 0);
+  const outpatientsToday = todays.reduce((sum, r) => sum + r.outpatients_total, 0);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Reception Dashboard</h2>
+        <p className="text-sm text-muted-foreground">Quick metrics, recent submissions and portal audit activity.</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <MetricCard label="Admissions today" value={admissionsToday} sub={`Report date ${today}`} />
+        <MetricCard label="Outpatients today" value={outpatientsToday} sub={`Report date ${today}`} />
+        <MetricCard label="Total submissions" value={reports.length} sub="All stored reception reports" />
+      </div>
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Recent submissions</h3>
+        </div>
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2 text-left font-semibold">Report date</th>
+              <th className="px-4 py-2 text-right font-semibold">Admissions</th>
+              <th className="px-4 py-2 text-right font-semibold">Outpatients</th>
+              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+              <th className="px-4 py-2 text-left font-semibold">Generated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.slice(0, 5).map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.admissions_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatients_total}</td>
+                <td className="px-4 py-2.5">{r.receptionist_name}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{formatTimestamp(r.created_at)}</td>
+              </tr>
+            ))}
+            {reports.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  No reception reports submitted yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Audit log</h3>
+          <p className="text-xs text-muted-foreground">Latest portal activity recorded by the system.</p>
+        </div>
+        <ul className="divide-y divide-border">
+          {audit.map((event) => (
+            <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <span>
+                <span className="font-medium">{event.actor_name ?? "Unknown"}</span>{" "}
+                <span className="text-muted-foreground">generated a reception report</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{formatTimestamp(event.created_at)}</span>
+            </li>
+          ))}
+          {audit.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-muted-foreground">No audit activity yet.</li>
+          )}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function EntryForm({ onSaved }: { onSaved: () => void }) {
+  const [admissions, setAdmissions] = useState<CountRow[]>(() =>
+    ADMISSION_CATEGORIES.map((label) => ({ label, count: 0 })),
+  );
+  const [outpatients, setOutpatients] = useState<CountRow[]>(() =>
+    OUTPATIENT_CATEGORIES.map((label) => ({ label, count: 0 })),
+  );
+  const [name, setName] = useState("");
+  const [staffId, setStaffId] = useState("");
+  const [reportDate, setReportDate] = useState(todayIso());
+  const [generating, setGenerating] = useState(false);
+
+  const admissionsTotal = grandTotal(admissions);
+  const outpatientsTotal = grandTotal(outpatients);
+
+  const updateRow = (
+    setter: React.Dispatch<React.SetStateAction<CountRow[]>>,
+    index: number,
+    value: string,
+  ) => {
+    setter((rows) => rows.map((row, i) => (i === index ? { ...row, count: parseCount(value) } : row)));
+  };
+
+  const countTable = (
+    title: string,
+    description: string,
+    rows: CountRow[],
+    setter: React.Dispatch<React.SetStateAction<CountRow[]>>,
+    total: number,
+  ) => (
+    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <div className="border-b border-border px-4 py-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <table className="w-full text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="px-4 py-2 text-left font-semibold">Scheme / Category</th>
+            <th className="px-4 py-2 text-right font-semibold">Patient Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={row.label} className="border-t border-border">
+              <td className="px-4 py-2 font-medium">{row.label}</td>
+              <td className="px-4 py-2 text-right">
+                <Input
+                  type="number"
+                  min={0}
+                  value={row.count}
+                  aria-label={`${row.label} patient count`}
+                  onChange={(e) => updateRow(setter, index, e.target.value)}
+                  className="ml-auto w-28 text-right tabular-nums"
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="border-t border-border bg-muted/60">
+          <tr>
+            <td className="px-4 py-2.5 font-bold">Grand Total</td>
+            <td className="px-4 py-2.5 text-right text-base font-bold tabular-nums">{total}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+
+  const submit = async () => {
+    if (!name.trim() || !staffId.trim()) {
+      toast.error("Enter the receptionist full name and staff ID before generating the report.");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const record = await insertReceptionReport({
+        reportDate,
+        receptionistName: name.trim(),
+        staffId: staffId.trim(),
+        admissions,
+        outpatients,
+      });
+      await logAuditEvent({
+        portal: "reception",
+        action: "report_generated",
+        actorName: name.trim(),
+        details: {
+          report_date: record.report_date,
+          admissions_total: record.admissions_total,
+          outpatients_total: record.outpatients_total,
+        },
+      });
+      const blob = await buildReceptionReportPdf({
+        reportDate: record.report_date,
+        receptionistName: record.receptionist_name,
+        staffId: record.staff_id,
+        admissions,
+        outpatients,
+        generatedAtLabel: formatTimestamp(new Date().toISOString()),
+      });
+      onSaved();
+      setPreviewUrl(URL.createObjectURL(blob), record.report_date);
+      toast.success("Report generated and saved to submission history.");
+      setAdmissions((rows) => rows.map((row) => ({ ...row, count: 0 })));
+      setOutpatients((rows) => rows.map((row) => ({ ...row, count: 0 })));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to generate the report.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const [previewData, setPreviewData] = useState<ReportPreview | null>(null);
+  const setPreviewUrl = (url: string, date: string) =>
+    setPreviewData({ url, filename: reportFileName("KIJANAHERI_Reception_Report", date) });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Daily Reception Workload &amp; Admission Entry Form</h2>
+        <p className="text-sm text-muted-foreground">Counts update totals live. Generate a printable PDF report when done.</p>
+      </div>
+
+      {countTable("1. Admissions", "Patients admitted per scheme today.", admissions, setAdmissions, admissionsTotal)}
+      {countTable(
+        "2. Outpatients Workload Summary",
+        "Outpatient attendances per scheme today.",
+        outpatients,
+        setOutpatients,
+        outpatientsTotal,
+      )}
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Report details</h3>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="receptionist-name">Receptionist Full Name</Label>
+            <Input id="receptionist-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jane Wanjiru" required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="staff-id">Staff ID / Badge No.</Label>
+            <Input id="staff-id" value={staffId} onChange={(e) => setStaffId(e.target.value)} placeholder="e.g. KMC-0142" required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="report-date">Reporting Date</Label>
+            <Input id="report-date" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+          </div>
+        </div>
+      </section>
+
+      <Button className="w-full py-6 text-sm font-bold tracking-wide" onClick={submit} disabled={generating}>
+        {generating ? "Generating report…" : "GENERATE REPORT"}
+      </Button>
+
+      <ReportPreviewDialog
+        preview={previewData}
+        onClose={() => {
+          if (previewData) URL.revokeObjectURL(previewData.url);
+          setPreviewData(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function recordToPdfData(r: ReceptionReportRecord): ReceptionReportData {
+  return {
+    reportDate: r.report_date,
+    receptionistName: r.receptionist_name,
+    staffId: r.staff_id,
+    admissions: (r.admissions ?? []) as CountRow[],
+    outpatients: (r.outpatients ?? []) as CountRow[],
+    generatedAtLabel: formatTimestamp(r.created_at),
+  };
+}
+
+function HistoryView({
+  reports,
+  onPreview,
+}: {
+  reports: ReceptionReportRecord[];
+  onPreview: (preview: ReportPreview) => void;
+}) {
+  const open = async (record: ReceptionReportRecord, mode: "preview" | "download") => {
+    try {
+      const blob = await buildReceptionReportPdf(recordToPdfData(record));
+      const item: ReportPreview = {
+        url: URL.createObjectURL(blob),
+        filename: reportFileName("KIJANAHERI_Reception_Report", record.report_date),
+      };
+      if (mode === "preview") {
+        onPreview(item);
+      } else {
+        downloadReport(item);
+        setTimeout(() => URL.revokeObjectURL(item.url), 10_000);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to build the PDF report.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Submission History</h2>
+        <p className="text-sm text-muted-foreground">Every generated reception report, with PDF re-download.</p>
+      </div>
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2 text-left font-semibold">Report date</th>
+              <th className="px-4 py-2 text-right font-semibold">Admissions</th>
+              <th className="px-4 py-2 text-right font-semibold">Outpatients</th>
+              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+              <th className="px-4 py-2 text-left font-semibold">Generated</th>
+              <th className="px-4 py-2 text-right font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.admissions_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatients_total}</td>
+                <td className="px-4 py-2.5">
+                  {r.receptionist_name}
+                  <span className="ml-1 text-xs text-muted-foreground">({r.staff_id})</span>
+                </td>
+                <td className="px-4 py-2.5 text-muted-foreground">{formatTimestamp(r.created_at)}</td>
+                <td className="px-4 py-2.5 text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void open(r, "preview")}>
+                      View PDF
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
+                      <FileDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {reports.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                  No submissions yet — generate your first report from the Daily Entry Form.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,516 @@
+import { useMemo, useState } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ClipboardList, FileDown, History, LayoutDashboard, Plus, Trash2 } from "lucide-react";
+
+import { PortalShell, type PortalSectionDef } from "@/components/portal-shell";
+import {
+  ReportPreviewDialog,
+  downloadReport,
+  formatTimestamp,
+  type ReportPreview,
+} from "@/components/report-preview-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  insertClaimsReport,
+  listAuditEvents,
+  listClaimsReports,
+  logAuditEvent,
+  type ClaimsReportRecord,
+} from "@/lib/reports";
+import {
+  INSURANCE_OPTIONS,
+  claimsColumnTotals,
+  getSession,
+  parseCount,
+  todayIso,
+  type ClaimsRow,
+} from "@/lib/portal-logic";
+import { buildClaimsReportPdf, reportFileName, type ClaimsReportData } from "@/lib/report-pdf";
+
+export const Route = createFileRoute("/claims-portal")({
+  ssr: false,
+  beforeLoad: () => {
+    const session = getSession();
+    if (!session || session.role !== "claims") throw redirect({ to: "/login" });
+  },
+  head: () => ({
+    meta: [
+      { title: "Claims Portal | KIJANAHERI REPORTS" },
+      {
+        name: "description",
+        content: "Daily outpatient and inpatient claims summary reporting for Kijanaheri Medical Center.",
+      },
+      { property: "og:title", content: "Claims Portal | KIJANAHERI REPORTS" },
+      {
+        property: "og:description",
+        content: "Daily outpatient and inpatient claims summary reporting for Kijanaheri Medical Center.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ClaimsPortal,
+});
+
+const SECTIONS: PortalSectionDef[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "entry", label: "Daily Claims Entry", icon: ClipboardList },
+  { id: "history", label: "Submission History", icon: History },
+];
+
+const firstInsurance: string = INSURANCE_OPTIONS[0];
+
+function ClaimsPortal() {
+  const session = getSession();
+  const [section, setSection] = useState("dashboard");
+  const queryClient = useQueryClient();
+  const reports = useQuery({ queryKey: ["claims-reports"], queryFn: listClaimsReports });
+  const audit = useQuery({ queryKey: ["audit-events", "claims"], queryFn: () => listAuditEvents("claims") });
+  const [preview, setPreview] = useState<ReportPreview | null>(null);
+
+  if (!session) return null;
+
+  const refreshData = () => {
+    void queryClient.invalidateQueries({ queryKey: ["claims-reports"] });
+    void queryClient.invalidateQueries({ queryKey: ["audit-events", "claims"] });
+  };
+
+  return (
+    <PortalShell
+      session={session}
+      roleLabel="Claims Officer"
+      portalName="Claims Portal"
+      sections={SECTIONS}
+      activeSection={section}
+      onSectionChange={setSection}
+      accent="blue"
+    >
+      {section === "dashboard" && <Dashboard reports={reports.data ?? []} audit={audit.data ?? []} />}
+      {section === "entry" && <EntryForm onSaved={refreshData} />}
+      {section === "history" && <HistoryView reports={reports.data ?? []} onPreview={(data) => setPreview(data)} />}
+      <ReportPreviewDialog
+        preview={preview}
+        onClose={() => {
+          if (preview) URL.revokeObjectURL(preview.url);
+          setPreview(null);
+        }}
+      />
+    </PortalShell>
+  );
+}
+
+function MetricCard({ label, value, sub }: { label: string; value: string | number; sub: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+function Dashboard({
+  reports,
+  audit,
+}: {
+  reports: ClaimsReportRecord[];
+  audit: Awaited<ReturnType<typeof listAuditEvents>>;
+}) {
+  const today = todayIso();
+  const todays = useMemo(() => reports.filter((r) => r.report_date === today), [reports, today]);
+  const outClaimed = todays.reduce((sum, r) => sum + r.outpatient_claimed_total, 0);
+  const outPending = todays.reduce((sum, r) => sum + r.outpatient_pending_total, 0);
+  const inClaimed = todays.reduce((sum, r) => sum + r.inpatient_claimed_total, 0);
+  const inPending = todays.reduce((sum, r) => sum + r.inpatient_pending_total, 0);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Claims Dashboard</h2>
+        <p className="text-sm text-muted-foreground">Portal status, daily totals and claims audit activity.</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <MetricCard label="Outpatient claimed" value={outClaimed} sub={`Today · ${today}`} />
+        <MetricCard label="Outpatient pending" value={outPending} sub="Portal balance today" />
+        <MetricCard label="Inpatient claimed" value={inClaimed} sub={`Today · ${today}`} />
+        <MetricCard label="Inpatient pending" value={inPending} sub="Portal balance today" />
+        <MetricCard label="Total submissions" value={reports.length} sub="All stored claims reports" />
+      </div>
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Recent submissions</h3>
+        </div>
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2 text-left font-semibold">Submission date</th>
+              <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
+              <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
+              <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
+              <th className="px-4 py-2 text-right font-semibold">In. pending</th>
+              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+              <th className="px-4 py-2 text-left font-semibold">Generated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.slice(0, 5).map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
+                <td className="px-4 py-2.5">{r.officer_name}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{formatTimestamp(r.created_at)}</td>
+              </tr>
+            ))}
+            {reports.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  No claims reports submitted yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Audit log</h3>
+          <p className="text-xs text-muted-foreground">Latest claims portal activity recorded by the system.</p>
+        </div>
+        <ul className="divide-y divide-border">
+          {audit.map((event) => (
+            <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <span>
+                <span className="font-medium">{event.actor_name ?? "Unknown"}</span>{" "}
+                <span className="text-muted-foreground">generated a claims summary report</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{formatTimestamp(event.created_at)}</span>
+            </li>
+          ))}
+          {audit.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-muted-foreground">No audit activity yet.</li>
+          )}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function EntryForm({ onSaved }: { onSaved: () => void }) {
+  const [outpatient, setOutpatient] = useState<ClaimsRow[]>([{ insurance: firstInsurance, claimed: 0, pending: 0 }]);
+  const [inpatient, setInpatient] = useState<ClaimsRow[]>([{ insurance: firstInsurance, claimed: 0, pending: 0 }]);
+  const [officerName, setOfficerName] = useState("");
+  const [officerId, setOfficerId] = useState("");
+  const [submissionDate, setSubmissionDate] = useState(todayIso());
+  const [generating, setGenerating] = useState(false);
+  const [previewData, setPreviewData] = useState<ReportPreview | null>(null);
+
+  const outTotals = claimsColumnTotals(outpatient);
+  const inTotals = claimsColumnTotals(inpatient);
+
+  const updateRow = (
+    setter: React.Dispatch<React.SetStateAction<ClaimsRow[]>>,
+    index: number,
+    patch: Partial<ClaimsRow>,
+  ) => {
+    setter((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  const addRow = (setter: React.Dispatch<React.SetStateAction<ClaimsRow[]>>) =>
+    setter((rows) => [...rows, { insurance: firstInsurance, claimed: 0, pending: 0 }]);
+
+  const removeRow = (setter: React.Dispatch<React.SetStateAction<ClaimsRow[]>>, index: number) =>
+    setter((rows) => (rows.length > 1 ? rows.filter((_, i) => i !== index) : rows));
+
+  const claimsTable = (
+    title: string,
+    description: string,
+    rows: ClaimsRow[],
+    setter: React.Dispatch<React.SetStateAction<ClaimsRow[]>>,
+    totals: { claimed: number; pending: number },
+  ) => (
+    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div>
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => addRow(setter)}>
+          <Plus className="mr-1 h-4 w-4" />
+          Add row
+        </Button>
+      </div>
+      <table className="w-full text-sm">
+        <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="px-4 py-2 text-left font-semibold">Insurance Type</th>
+            <th className="px-4 py-2 text-right font-semibold">Claimed (per day)</th>
+            <th className="px-4 py-2 text-right font-semibold">Pending (portal balance)</th>
+            <th className="w-10 px-2 py-2" aria-label="Remove row" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index} className="border-t border-border">
+              <td className="px-4 py-2">
+                <Select value={row.insurance} onValueChange={(value) => updateRow(setter, index, { insurance: value })}>
+                  <SelectTrigger className="w-full md:w-56" aria-label={`Insurance type row ${index + 1}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INSURANCE_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </td>
+              <td className="px-4 py-2 text-right">
+                <Input
+                  type="number"
+                  min={0}
+                  value={row.claimed}
+                  aria-label={`Claimed count row ${index + 1}`}
+                  onChange={(e) => updateRow(setter, index, { claimed: parseCount(e.target.value) })}
+                  className="ml-auto w-28 text-right tabular-nums"
+                />
+              </td>
+              <td className="px-4 py-2 text-right">
+                <Input
+                  type="number"
+                  min={0}
+                  value={row.pending}
+                  aria-label={`Pending count row ${index + 1}`}
+                  onChange={(e) => updateRow(setter, index, { pending: parseCount(e.target.value) })}
+                  className="ml-auto w-28 text-right tabular-nums"
+                />
+              </td>
+              <td className="px-2 py-2 text-center">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove row ${index + 1}`}
+                  disabled={rows.length <= 1}
+                  onClick={() => removeRow(setter, index)}
+                >
+                  <Trash2 className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="border-t border-border bg-muted/60">
+          <tr>
+            <td className="px-4 py-2.5 font-bold">Subtotals</td>
+            <td className="px-4 py-2.5 text-right font-bold tabular-nums">{totals.claimed}</td>
+            <td className="px-4 py-2.5 text-right font-bold tabular-nums">{totals.pending}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+
+  const submit = async () => {
+    if (!officerName.trim() || !officerId.trim()) {
+      toast.error("Enter the claims officer full name and officer ID before generating the report.");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const record = await insertClaimsReport({
+        reportDate: submissionDate,
+        officerName: officerName.trim(),
+        officerId: officerId.trim(),
+        outpatient,
+        inpatient,
+      });
+      await logAuditEvent({
+        portal: "claims",
+        action: "report_generated",
+        actorName: officerName.trim(),
+        details: {
+          report_date: record.report_date,
+          outpatient_claimed_total: record.outpatient_claimed_total,
+          inpatient_claimed_total: record.inpatient_claimed_total,
+        },
+      });
+      const blob = await buildClaimsReportPdf({
+        reportDate: record.report_date,
+        officerName: record.officer_name,
+        officerId: record.officer_id,
+        outpatient,
+        inpatient,
+        generatedAtLabel: formatTimestamp(new Date().toISOString()),
+      });
+      onSaved();
+      setPreviewData({
+        url: URL.createObjectURL(blob),
+        filename: reportFileName("KIJANAHERI_Claims_Report", record.report_date),
+      });
+      toast.success("Claims report generated and saved to submission history.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to generate the report.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Daily Claims Summary Entry Form</h2>
+        <p className="text-sm text-muted-foreground">Add a row per insurance type. Column subtotals update live.</p>
+      </div>
+
+      {claimsTable("1. Outpatient Claims", "Claims claimed per day and pending portal balance.", outpatient, setOutpatient, outTotals)}
+      {claimsTable("2. Inpatient Claims", "Claims claimed per day and pending portal balance.", inpatient, setInpatient, inTotals)}
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">Report details</h3>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="officer-name">Claims Officer Full Name</Label>
+            <Input id="officer-name" value={officerName} onChange={(e) => setOfficerName(e.target.value)} placeholder="e.g. Peter Otieno" required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="officer-id">Officer ID</Label>
+            <Input id="officer-id" value={officerId} onChange={(e) => setOfficerId(e.target.value)} placeholder="e.g. KMC-CLS-07" required />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="submission-date">Submission Date</Label>
+            <Input id="submission-date" type="date" value={submissionDate} onChange={(e) => setSubmissionDate(e.target.value)} />
+          </div>
+        </div>
+      </section>
+
+      <Button
+        className="w-full bg-medical-blue py-6 text-sm font-bold tracking-wide text-medical-blue-foreground hover:bg-medical-blue/90"
+        onClick={submit}
+        disabled={generating}
+      >
+        {generating ? "Generating report…" : "GENERATE REPORT"}
+      </Button>
+
+      <ReportPreviewDialog
+        preview={previewData}
+        onClose={() => {
+          if (previewData) URL.revokeObjectURL(previewData.url);
+          setPreviewData(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function recordToPdfData(r: ClaimsReportRecord): ClaimsReportData {
+  return {
+    reportDate: r.report_date,
+    officerName: r.officer_name,
+    officerId: r.officer_id,
+    outpatient: (r.outpatient_claims ?? []) as ClaimsRow[],
+    inpatient: (r.inpatient_claims ?? []) as ClaimsRow[],
+    generatedAtLabel: formatTimestamp(r.created_at),
+  };
+}
+
+function HistoryView({
+  reports,
+  onPreview,
+}: {
+  reports: ClaimsReportRecord[];
+  onPreview: (preview: ReportPreview) => void;
+}) {
+  const open = async (record: ClaimsReportRecord, mode: "preview" | "download") => {
+    try {
+      const blob = await buildClaimsReportPdf(recordToPdfData(record));
+      const item: ReportPreview = {
+        url: URL.createObjectURL(blob),
+        filename: reportFileName("KIJANAHERI_Claims_Report", record.report_date),
+      };
+      if (mode === "preview") {
+        onPreview(item);
+      } else {
+        downloadReport(item);
+        setTimeout(() => URL.revokeObjectURL(item.url), 10_000);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to build the PDF report.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold text-foreground">Submission History</h2>
+        <p className="text-sm text-muted-foreground">Every generated claims report, with PDF re-download.</p>
+      </div>
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2 text-left font-semibold">Submission date</th>
+              <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
+              <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
+              <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
+              <th className="px-4 py-2 text-right font-semibold">In. pending</th>
+              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+              <th className="px-4 py-2 text-right font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
+                <td className="px-4 py-2.5">
+                  {r.officer_name}
+                  <span className="ml-1 text-xs text-muted-foreground">({r.officer_id})</span>
+                </td>
+                <td className="px-4 py-2.5 text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void open(r, "preview")}>
+                      View PDF
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
+                      <FileDown className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {reports.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                  No submissions yet — generate your first claims report from the Daily Claims Entry tab.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
