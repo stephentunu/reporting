@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClaimsPortalRouteImport } from './routes/claims-portal'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReceptionPortalRouteImport } from './routes/reception-portal'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClaimsPortalRoute = ClaimsPortalRouteImport.update({
+  id: '/claims-portal',
+  path: '/claims-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -31,30 +37,34 @@ const ReceptionPortalRoute = ReceptionPortalRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/claims-portal': typeof ClaimsPortalRoute
   '/login': typeof LoginRoute
   '/reception-portal': typeof ReceptionPortalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/claims-portal': typeof ClaimsPortalRoute
   '/login': typeof LoginRoute
   '/reception-portal': typeof ReceptionPortalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/claims-portal': typeof ClaimsPortalRoute
   '/login': typeof LoginRoute
   '/reception-portal': typeof ReceptionPortalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/reception-portal'
+  fullPaths: '/' | '/claims-portal' | '/login' | '/reception-portal'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/reception-portal'
-  id: '__root__' | '/' | '/login' | '/reception-portal'
+  to: '/' | '/claims-portal' | '/login' | '/reception-portal'
+  id: '__root__' | '/' | '/claims-portal' | '/login' | '/reception-portal'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClaimsPortalRoute: typeof ClaimsPortalRoute
   LoginRoute: typeof LoginRoute
   ReceptionPortalRoute: typeof ReceptionPortalRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/claims-portal': {
+      id: '/claims-portal'
+      path: '/claims-portal'
+      fullPath: '/claims-portal'
+      preLoaderRoute: typeof ClaimsPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClaimsPortalRoute: ClaimsPortalRoute,
   LoginRoute: LoginRoute,
   ReceptionPortalRoute: ReceptionPortalRoute,
 }
