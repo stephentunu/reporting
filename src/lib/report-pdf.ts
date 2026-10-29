@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import logoUrl from "@/assets/kijanaheri-logo.png";
-import { type ClaimsRow, type CountRow, grandTotal, claimsColumnTotals } from "@/lib/portal-logic";
+import { type ClaimsRow, type CountRow, grandTotal, unworkedTotal, claimsColumnTotals } from "@/lib/portal-logic";
 
 // Pixel-consistent corporate PDF exports for KIJANAHERI REPORTS.
 
@@ -120,16 +120,26 @@ interface CountTableOptions {
 
 function drawCountTable(doc: jsPDF, opts: CountTableOptions): number {
   const total = grandTotal(opts.rows);
+  const unworked = unworkedTotal(opts.rows);
   autoTable(doc, {
     startY: opts.startIndexY,
-    head: [["#", "Scheme / Category", opts.countHeader]],
-    body: opts.rows.map((row, index) => [String(index + 1), row.label, String(row.count)]),
-    foot: [["", "Grand Total", String(total)]],
+    head: [["#", "Scheme / Category", opts.countHeader, "Unworked Claims"]],
+    body: opts.rows.map((row, index) => [
+      String(index + 1),
+      row.label,
+      String(row.count),
+      String(Number.isFinite(row.unworked) ? (row.unworked ?? 0) : 0),
+    ]),
+    foot: [["", "Grand Total", String(total), String(unworked)]],
     theme: "grid",
     headStyles: { fillColor: opts.accent, textColor: [255, 255, 255], fontSize: 9 },
     footStyles: { fillColor: LIGHT_FILL, textColor: DARK, fontStyle: "bold", fontSize: 9 },
     styles: { fontSize: 9, cellPadding: 2.5, textColor: DARK },
-    columnStyles: { 0: { cellWidth: 12 }, 2: { halign: "right", cellWidth: 45 } },
+    columnStyles: {
+      0: { cellWidth: 12 },
+      2: { halign: "right", cellWidth: 38 },
+      3: { halign: "right", cellWidth: 38 },
+    },
     margin: { left: 14, right: 14 },
   });
   return lastTableY(doc, opts.startIndexY) + 10;
