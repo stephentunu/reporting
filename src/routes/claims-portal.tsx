@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ClipboardList, FileDown, History, LayoutDashboard, Plus, Trash2 } from "lucide-react";
 
 import { PortalShell, type PortalSectionDef } from "@/components/portal-shell";
+import { DeleteReportDialog } from "@/components/delete-report-dialog";
 import {
   ReportPreviewDialog,
   downloadReport,
@@ -22,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  deleteClaimsReport,
   insertClaimsReport,
   listAuditEvents,
   listClaimsReports,
@@ -98,7 +100,13 @@ function ClaimsPortal() {
     >
       {section === "dashboard" && <Dashboard reports={reports.data ?? []} audit={audit.data ?? []} />}
       {section === "entry" && <EntryForm onSaved={refreshData} />}
-      {section === "history" && <HistoryView reports={reports.data ?? []} onPreview={(data) => setPreview(data)} />}
+      {section === "history" && (
+        <HistoryView
+          reports={reports.data ?? []}
+          onPreview={(data) => setPreview(data)}
+          onDeleted={refreshData}
+        />
+      )}
       <ReportPreviewDialog
         preview={preview}
         onClose={() => {
@@ -198,7 +206,11 @@ function Dashboard({
             <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
               <span>
                 <span className="font-medium">{event.actor_name ?? "Unknown"}</span>{" "}
-                <span className="text-muted-foreground">generated a claims summary report</span>
+                <span className="text-muted-foreground">
+                  {event.action === "report_deleted"
+                    ? "deleted a claims summary report"
+                    : "generated a claims summary report"}
+                </span>
               </span>
               <span className="text-xs text-muted-foreground">{formatTimestamp(event.created_at)}</span>
             </li>
@@ -436,10 +448,40 @@ function recordToPdfData(r: ClaimsReportRecord): ClaimsReportData {
 function HistoryView({
   reports,
   onPreview,
+  onDeleted,
 }: {
   reports: ClaimsReportRecord[];
   onPreview: (preview: ReportPreview) => void;
+  onDeleted: () => void;
 }) {
+  const [deleteTarget, setDeleteTarget] = useState<ClaimsReportRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const session = getSession();
+    setDeleting(true);
+    try {
+      await deleteClaimsReport(deleteTarget.id);
+      await logAuditEvent({
+        portal: "claims",
+        action: "report_deleted",
+        actorName: session?.email ?? "unknown",
+        details: {
+          report_date: deleteTarget.report_date,
+          officer_name: deleteTarget.officer_name,
+        },
+      });
+      toast.success("Claims report deleted from submission history.");
+      setDeleteTarget(null);
+      onDeleted();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete the report.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const open = async (record: ClaimsReportRecord, mode: "preview" | "download") => {
     try {
       const blob = await buildClaimsReportPdf(recordToPdfData(record));
@@ -497,6 +539,15 @@ function HistoryView({
                     <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
                       <FileDown className="h-4 w-4" />
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Delete report dated ${r.report_date}`}
+                      onClick={() => setDeleteTarget(r)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </td>
               </tr>
@@ -511,6 +562,20 @@ function HistoryView({
           </tbody>
         </table>
       </section>
+      <DeleteReportDialog
+        open={deleteTarget !== null}
+        onOpenChange={(next) => {
+          if (!next && !deleting) setDeleteTarget(null);
+        }}
+        entityLabel="claims report"
+        detail={
+          deleteTarget
+            ? `Report date ${deleteTarget.report_date} submitted by ${deleteTarget.officer_name}.`
+            : ""
+        }
+        onConfirm={() => void confirmDelete()}
+        pending={deleting}
+      />
     </div>
   );
 }

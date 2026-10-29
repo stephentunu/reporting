@@ -8,6 +8,13 @@
       "when": 1793115780766,
       "tag": "0000_kijanaheri_reports_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793288759190,
+      "tag": "0001_add_unworked_claims_and_delete",
+      "breakpoints": true
     }
   ]
 }

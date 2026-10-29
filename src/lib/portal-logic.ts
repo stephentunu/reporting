@@ -83,6 +83,8 @@ export function clearSession(): void {
 export interface CountRow {
   label: string;
   count: number;
+  /** Claims seen at reception but not yet worked on. Optional so stored legacy rows still read as zero. */
+  unworked?: number;
 }
 
 export const ADMISSION_CATEGORIES = [
@@ -105,6 +107,10 @@ export const OUTPATIENT_CATEGORIES = [
 
 export function grandTotal(rows: CountRow[]): number {
   return rows.reduce((sum, row) => sum + (Number.isFinite(row.count) ? row.count : 0), 0);
+}
+
+export function unworkedTotal(rows: CountRow[]): number {
+  return rows.reduce((sum, row) => sum + (Number.isFinite(row.unworked) ? (row.unworked ?? 0) : 0), 0);
 }
 
 export interface ClaimsRow {

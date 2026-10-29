@@ -3,6 +3,7 @@ import {
   type ClaimsRow,
   type CountRow,
   grandTotal,
+  unworkedTotal,
   claimsColumnTotals,
 } from "@/lib/portal-logic";
 
@@ -17,6 +18,8 @@ export interface ReceptionReportRecord {
   admissions_total: number;
   outpatients: CountRow[];
   outpatients_total: number;
+  unworked_admissions_total: number;
+  unworked_outpatients_total: number;
   created_at: string;
 }
 
@@ -70,11 +73,23 @@ export async function insertReceptionReport(input: ReceptionReportInput): Promis
       admissions_total: grandTotal(input.admissions),
       outpatients: input.outpatients,
       outpatients_total: grandTotal(input.outpatients),
+      unworked_admissions_total: unworkedTotal(input.admissions),
+      unworked_outpatients_total: unworkedTotal(input.outpatients),
     })
     .select()
     .single();
   if (error) throw new Error(error.message);
   return data as unknown as ReceptionReportRecord;
+}
+
+export async function deleteReceptionReport(id: string): Promise<void> {
+  const { error } = await supabase.from("reception_reports").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteClaimsReport(id: string): Promise<void> {
+  const { error } = await supabase.from("claims_reports").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function insertClaimsReport(input: ClaimsReportInput): Promise<ClaimsReportRecord> {

@@ -5,6 +5,7 @@ import {
   claimsColumnTotals,
   grandTotal,
   parseCount,
+  unworkedTotal,
 } from "@/lib/portal-logic";
 
 // KIJANAHERI REPORTS rule checks: demo credentials, role routing and live totals.
@@ -50,5 +51,15 @@ describe("Live form totals", () => {
   it("clamps negative or invalid counts to zero", () => {
     expect(parseCount("-5")).toBe(0);
     expect(parseCount("7")).toBe(7);
+  });
+
+  it("sums unworked claims separately from patients seen, treating missing values as zero", () => {
+    expect(
+      unworkedTotal([
+        { label: "SHA Mwalimu", count: 6, unworked: 2 },
+        { label: "Britam", count: 4, unworked: 1 },
+        { label: "Definite", count: 5 },
+      ]),
+    ).toBe(3);
   });
 });

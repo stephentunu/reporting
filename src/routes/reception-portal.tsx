@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ClipboardList, FileDown, History, LayoutDashboard } from "lucide-react";
+import { ClipboardList, FileDown, History, LayoutDashboard, Trash2 } from "lucide-react";
 
 import { PortalShell, type PortalSectionDef } from "@/components/portal-shell";
+import { DeleteReportDialog } from "@/components/delete-report-dialog";
 import {
   ReportPreviewDialog,
   downloadReport,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  deleteReceptionReport,
   listAuditEvents,
   listReceptionReports,
   logAuditEvent,
@@ -26,6 +28,7 @@ import {
   OUTPATIENT_CATEGORIES,
   getSession,
   grandTotal,
+  unworkedTotal,
   parseCount,
   todayIso,
   type CountRow,
@@ -94,6 +97,7 @@ function ReceptionPortal() {
         <HistoryView
           reports={reports.data ?? []}
           onPreview={(data) => setPreview(data)}
+          onDeleted={refreshData}
         />
       )}
       <ReportPreviewDialog
@@ -122,6 +126,10 @@ function Dashboard({ reports, audit }: { reports: ReceptionReportRecord[]; audit
   const todays = useMemo(() => reports.filter((r) => r.report_date === today), [reports, today]);
   const admissionsToday = todays.reduce((sum, r) => sum + r.admissions_total, 0);
   const outpatientsToday = todays.reduce((sum, r) => sum + r.outpatients_total, 0);
+  const unworkedToday = todays.reduce(
+    (sum, r) => sum + (r.unworked_admissions_total ?? 0) + (r.unworked_outpatients_total ?? 0),
+    0,
+  );
 
   return (
     <div className="space-y-6">
@@ -130,9 +138,10 @@ function Dashboard({ reports, audit }: { reports: ReceptionReportRecord[]; audit
         <p className="text-sm text-muted-foreground">Quick metrics, recent submissions and portal audit activity.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard label="Admissions today" value={admissionsToday} sub={`Report date ${today}`} />
         <MetricCard label="Outpatients today" value={outpatientsToday} sub={`Report date ${today}`} />
+        <MetricCard label="Unworked claims today" value={unworkedToday} sub="Seen at reception, not yet claimed" />
         <MetricCard label="Total submissions" value={reports.length} sub="All stored reception reports" />
       </div>
 
@@ -181,7 +190,11 @@ function Dashboard({ reports, audit }: { reports: ReceptionReportRecord[]; audit
             <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
               <span>
                 <span className="font-medium">{event.actor_name ?? "Unknown"}</span>{" "}
-                <span className="text-muted-foreground">generated a reception report</span>
+                <span className="text-muted-foreground">
+                  {event.action === "report_deleted"
+                    ? "deleted a reception report"
+                    : "generated a reception report"}
+                </span>
               </span>
               <span className="text-xs text-muted-foreground">{formatTimestamp(event.created_at)}</span>
             </li>
@@ -197,10 +210,10 @@ function Dashboard({ reports, audit }: { reports: ReceptionReportRecord[]; audit
 
 function EntryForm({ onSaved }: { onSaved: () => void }) {
   const [admissions, setAdmissions] = useState<CountRow[]>(() =>
-    ADMISSION_CATEGORIES.map((label) => ({ label, count: 0 })),
+    ADMISSION_CATEGORIES.map((label) => ({ label, count: 0, unworked: 0 })),
   );
   const [outpatients, setOutpatients] = useState<CountRow[]>(() =>
-    OUTPATIENT_CATEGORIES.map((label) => ({ label, count: 0 })),
+    OUTPATIENT_CATEGORIES.map((label) => ({ label, count: 0, unworked: 0 })),
   );
   const [name, setName] = useState("");
   const [staffId, setStaffId] = useState("");
@@ -213,9 +226,10 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   const updateRow = (
     setter: React.Dispatch<React.SetStateAction<CountRow[]>>,
     index: number,
+    field: "count" | "unworked",
     value: string,
   ) => {
-    setter((rows) => rows.map((row, i) => (i === index ? { ...row, count: parseCount(value) } : row)));
+    setter((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: parseCount(value) } : row)));
   };
 
   const countTable = (
@@ -235,6 +249,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
           <tr>
             <th className="px-4 py-2 text-left font-semibold">Scheme / Category</th>
             <th className="px-4 py-2 text-right font-semibold">Patient Count</th>
+            <th className="px-4 py-2 text-right font-semibold">Unworked Claims</th>
           </tr>
         </thead>
         <tbody>
@@ -247,7 +262,17 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
                   min={0}
                   value={row.count}
                   aria-label={`${row.label} patient count`}
-                  onChange={(e) => updateRow(setter, index, e.target.value)}
+                  onChange={(e) => updateRow(setter, index, "count", e.target.value)}
+                  className="ml-auto w-28 text-right tabular-nums"
+                />
+              </td>
+              <td className="px-4 py-2 text-right">
+                <Input
+                  type="number"
+                  min={0}
+                  value={row.unworked ?? 0}
+                  aria-label={`${row.label} unworked claims`}
+                  onChange={(e) => updateRow(setter, index, "unworked", e.target.value)}
                   className="ml-auto w-28 text-right tabular-nums"
                 />
               </td>
@@ -258,6 +283,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
           <tr>
             <td className="px-4 py-2.5 font-bold">Grand Total</td>
             <td className="px-4 py-2.5 text-right text-base font-bold tabular-nums">{total}</td>
+            <td className="px-4 py-2.5 text-right text-base font-bold tabular-nums">{unworkedTotal(rows)}</td>
           </tr>
         </tfoot>
       </table>
@@ -299,8 +325,8 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
       onSaved();
       setPreviewUrl(URL.createObjectURL(blob), record.report_date);
       toast.success("Report generated and saved to submission history.");
-      setAdmissions((rows) => rows.map((row) => ({ ...row, count: 0 })));
-      setOutpatients((rows) => rows.map((row) => ({ ...row, count: 0 })));
+      setAdmissions((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
+      setOutpatients((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to generate the report.");
     } finally {
@@ -319,10 +345,16 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         <p className="text-sm text-muted-foreground">Counts update totals live. Generate a printable PDF report when done.</p>
       </div>
 
-      {countTable("1. Admissions", "Patients admitted per scheme today.", admissions, setAdmissions, admissionsTotal)}
+      {countTable(
+        "1. Admissions",
+        "Patients admitted per scheme. Unworked claims were seen but not yet claimed.",
+        admissions,
+        setAdmissions,
+        admissionsTotal,
+      )}
       {countTable(
         "2. Outpatients Workload Summary",
-        "Outpatient attendances per scheme today.",
+        "Outpatient attendances per scheme. Unworked claims were seen but not yet claimed.",
         outpatients,
         setOutpatients,
         outpatientsTotal,

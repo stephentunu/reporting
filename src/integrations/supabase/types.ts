@@ -94,6 +94,8 @@ export type Database = {
           receptionist_name: string
           report_date: string
           staff_id: string
+          unworked_admissions_total: number
+          unworked_outpatients_total: number
         }
         Insert: {
           admissions: Json
@@ -105,6 +107,8 @@ export type Database = {
           receptionist_name: string
           report_date: string
           staff_id: string
+          unworked_admissions_total?: number
+          unworked_outpatients_total?: number
         }
         Update: {
           admissions?: Json
@@ -116,6 +120,8 @@ export type Database = {
           receptionist_name?: string
           report_date?: string
           staff_id?: string
+          unworked_admissions_total?: number
+          unworked_outpatients_total?: number
         }
         Relationships: []
       }
