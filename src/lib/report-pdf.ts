@@ -78,7 +78,7 @@ async function drawReportHeader(doc: jsPDF, opts: ReportHeaderOptions): Promise<
   return 44;
 }
 
-function drawMetaTable(doc: jsPDF, startY: number, cells: [string, string][]) {
+function drawMetaTable(doc: jsPDF, startY: number, cells: string[][]) {
   const panelTop = startY - 2;
   doc.setFillColor(...LIGHT_FILL);
   doc.rect(14, panelTop, 182, 14, "F");

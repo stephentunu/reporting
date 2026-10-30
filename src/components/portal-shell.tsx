@@ -47,6 +47,7 @@ export function PortalShell({
 }: PortalShellProps) {
   const navigate = useNavigate();
   const activeDef = sections.find((s) => s.id === activeSection) ?? sections[0];
+  if (!activeDef) return null;
 
   const signOut = () => {
     clearSession();

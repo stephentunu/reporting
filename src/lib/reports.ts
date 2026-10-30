@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import {
   type ClaimsRow,
   type CountRow,
@@ -69,9 +70,9 @@ export async function insertReceptionReport(input: ReceptionReportInput): Promis
       report_date: input.reportDate,
       receptionist_name: input.receptionistName,
       staff_id: input.staffId,
-      admissions: input.admissions,
+      admissions: input.admissions as unknown as Json,
       admissions_total: grandTotal(input.admissions),
-      outpatients: input.outpatients,
+      outpatients: input.outpatients as unknown as Json,
       outpatients_total: grandTotal(input.outpatients),
       unworked_admissions_total: unworkedTotal(input.admissions),
       unworked_outpatients_total: unworkedTotal(input.outpatients),
@@ -101,8 +102,8 @@ export async function insertClaimsReport(input: ClaimsReportInput): Promise<Clai
       report_date: input.reportDate,
       officer_name: input.officerName,
       officer_id: input.officerId,
-      outpatient_claims: input.outpatient,
-      inpatient_claims: input.inpatient,
+      outpatient_claims: input.outpatient as unknown as Json,
+      inpatient_claims: input.inpatient as unknown as Json,
       outpatient_claimed_total: out.claimed,
       outpatient_pending_total: out.pending,
       inpatient_claimed_total: inp.claimed,
@@ -155,7 +156,7 @@ export async function logAuditEvent(params: {
     portal: params.portal,
     action: params.action,
     actor_name: params.actorName,
-    details: params.details,
+    details: params.details as unknown as Json,
   });
   if (error) throw new Error(error.message);
 }
