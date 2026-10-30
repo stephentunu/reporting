@@ -409,10 +409,40 @@ function recordToPdfData(r: ReceptionReportRecord): ReceptionReportData {
 function HistoryView({
   reports,
   onPreview,
+  onDeleted,
 }: {
   reports: ReceptionReportRecord[];
   onPreview: (preview: ReportPreview) => void;
+  onDeleted: () => void;
 }) {
+  const [deleteTarget, setDeleteTarget] = useState<ReceptionReportRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const session = getSession();
+    setDeleting(true);
+    try {
+      await deleteReceptionReport(deleteTarget.id);
+      await logAuditEvent({
+        portal: "reception",
+        action: "report_deleted",
+        actorName: session?.email ?? "unknown",
+        details: {
+          report_date: deleteTarget.report_date,
+          receptionist_name: deleteTarget.receptionist_name,
+        },
+      });
+      toast.success("Reception report deleted from submission history.");
+      setDeleteTarget(null);
+      onDeleted();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete the report.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const open = async (record: ReceptionReportRecord, mode: "preview" | "download") => {
     try {
       const blob = await buildReceptionReportPdf(recordToPdfData(record));
@@ -468,6 +498,15 @@ function HistoryView({
                     <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
                       <FileDown className="h-4 w-4" />
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Delete report dated ${r.report_date}`}
+                      onClick={() => setDeleteTarget(r)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </td>
               </tr>
@@ -482,6 +521,20 @@ function HistoryView({
           </tbody>
         </table>
       </section>
+      <DeleteReportDialog
+        open={deleteTarget !== null}
+        onOpenChange={(next) => {
+          if (!next && !deleting) setDeleteTarget(null);
+        }}
+        entityLabel="reception report"
+        detail={
+          deleteTarget
+            ? `Report date ${deleteTarget.report_date} submitted by ${deleteTarget.receptionist_name}.`
+            : ""
+        }
+        onConfirm={() => void confirmDelete()}
+        pending={deleting}
+      />
     </div>
   );
 }

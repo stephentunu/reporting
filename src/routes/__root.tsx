@@ -117,6 +117,14 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        {/* Every form in this SPA is handled by React. Blocking native submit at the
+            capture phase stops pre-hydration clicks from reloading the page (and
+            leaking form values into the URL); React's own onSubmit still fires. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "document.addEventListener('submit',function(e){e.preventDefault();},true);",
+          }}
+        />
         <HeadContent />
       </head>
       <body>
