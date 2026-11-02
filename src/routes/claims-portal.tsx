@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ClipboardList, FileDown, History, LayoutDashboard, Plus, Trash2 } from "lucide-react";
+import { CalendarRange, ClipboardList, FileDown, History, LayoutDashboard, Plus, Trash2 } from "lucide-react";
 
 import { PortalShell, type PortalSectionDef } from "@/components/portal-shell";
 import { DeleteReportDialog } from "@/components/delete-report-dialog";
@@ -36,9 +36,19 @@ import {
   getSession,
   parseCount,
   todayIso,
+  PERIOD_OPTIONS,
+  periodFileName,
+  periodRange,
+  withinPeriod,
   type ClaimsRow,
+  type ReportPeriod,
 } from "@/lib/portal-logic";
-import { buildClaimsReportPdf, reportFileName, type ClaimsReportData } from "@/lib/report-pdf";
+import {
+  buildClaimsPeriodPdf,
+  buildClaimsReportPdf,
+  reportFileName,
+  type ClaimsReportData,
+} from "@/lib/report-pdf";
 
 export const Route = createFileRoute("/claims-portal")({
   ssr: false,
@@ -456,6 +466,46 @@ function HistoryView({
 }) {
   const [deleteTarget, setDeleteTarget] = useState<ClaimsReportRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [period, setPeriod] = useState<ReportPeriod>("daily");
+  const [summaryBuilding, setSummaryBuilding] = useState(false);
+  const summaryRange = useMemo(() => periodRange(period), [period]);
+  const summaryReports = useMemo(
+    () => reports.filter((r) => withinPeriod(r.report_date, summaryRange)),
+    [reports, summaryRange],
+  );
+
+  const openSummary = async () => {
+    if (summaryReports.length === 0) {
+      toast.info("No claims reports fall inside this period yet.");
+      return;
+    }
+    setSummaryBuilding(true);
+    try {
+      const blob = await buildClaimsPeriodPdf({
+        periodLabel: summaryRange.label,
+        rangeStart: summaryRange.start,
+        rangeEnd: summaryRange.end,
+        reports: summaryReports.map((r) => ({
+          reportDate: r.report_date,
+          officerName: r.officer_name,
+          officerId: r.officer_id,
+          outpatientClaimedTotal: r.outpatient_claimed_total,
+          outpatientPendingTotal: r.outpatient_pending_total,
+          inpatientClaimedTotal: r.inpatient_claimed_total,
+          inpatientPendingTotal: r.inpatient_pending_total,
+        })),
+        generatedAtLabel: formatTimestamp(new Date().toISOString()),
+      });
+      onPreview({
+        url: URL.createObjectURL(blob),
+        filename: periodFileName("KIJANAHERI_Claims_Summary", period, summaryRange),
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to build the summary report.");
+    } finally {
+      setSummaryBuilding(false);
+    }
+  };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -506,6 +556,42 @@ function HistoryView({
         <h2 className="text-lg font-bold text-foreground">Submission History</h2>
         <p className="text-sm text-muted-foreground">Every generated claims report, with PDF re-download.</p>
       </div>
+      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <CalendarRange className="h-4 w-4 text-medical-blue" />
+              Period summary report
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Consolidated PDF of every submission in the period ({summaryRange.start} to {summaryRange.end}) —{" "}
+              {summaryReports.length} report{summaryReports.length === 1 ? "" : "s"} included.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={period} onValueChange={(value) => setPeriod(value as ReportPeriod)}>
+              <SelectTrigger className="w-56" aria-label="Summary period">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PERIOD_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label} — {option.description}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              className="bg-medical-blue text-medical-blue-foreground hover:bg-medical-blue/90"
+              onClick={() => void openSummary()}
+              disabled={summaryBuilding}
+            >
+              <FileDown className="mr-2 h-4 w-4" />
+              {summaryBuilding ? "Building…" : "Download"}
+            </Button>
+          </div>
+        </div>
+      </section>
       <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
