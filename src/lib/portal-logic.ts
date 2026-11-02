@@ -153,3 +153,45 @@ export function parseCount(value: string): number {
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return parsed;
 }
+
+// ---- Period summaries (daily / weekly / monthly report downloads) ----
+
+export type ReportPeriod = "daily" | "weekly" | "monthly";
+
+export const PERIOD_OPTIONS: { value: ReportPeriod; label: string; description: string }[] = [
+  { value: "daily", label: "Daily", description: "Today only" },
+  { value: "weekly", label: "Weekly", description: "Last 7 days" },
+  { value: "monthly", label: "Monthly", description: "This calendar month" },
+];
+
+export interface PeriodRange {
+  start: string;
+  end: string;
+  label: string;
+}
+
+function shiftIsoDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toLocaleDateString("en-CA");
+}
+
+export function periodRange(period: ReportPeriod, today: string = todayIso()): PeriodRange {
+  if (period === "daily") {
+    return { start: today, end: today, label: "Daily (today)" };
+  }
+  if (period === "weekly") {
+    const start = shiftIsoDays(today, -6);
+    return { start, end: today, label: `Weekly (${start} to ${today})` };
+  }
+  const start = `${today.slice(0, 8)}01`;
+  return { start, end: today, label: `Monthly (${start} to ${today})` };
+}
+
+export function withinPeriod(reportDate: string, range: PeriodRange): boolean {
+  return reportDate >= range.start && reportDate <= range.end;
+}
+
+export function periodFileName(prefix: string, period: ReportPeriod, range: PeriodRange): string {
+  return `${prefix}_${period}_${range.start}_to_${range.end}.pdf`;
+}
