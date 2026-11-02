@@ -87,12 +87,16 @@ export interface CountRow {
   unworked?: number;
 }
 
+// "Cash" covers patients paying out of pocket; "Other" is the room provided for
+// patients whose insurance type is not listed above.
 export const ADMISSION_CATEGORIES = [
   "SHA Mwalimu",
   "SHA Usalama",
   "Civil Servants",
   "Britam",
   "Definite",
+  "Cash",
+  "Other",
 ] as const;
 
 export const OUTPATIENT_CATEGORIES = [
@@ -103,6 +107,8 @@ export const OUTPATIENT_CATEGORIES = [
   "PHC",
   "BRITAM",
   "DEFINITE",
+  "Cash",
+  "Other",
 ] as const;
 
 export function grandTotal(rows: CountRow[]): number {
