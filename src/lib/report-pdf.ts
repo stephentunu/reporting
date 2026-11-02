@@ -282,3 +282,261 @@ export async function buildClaimsReportPdf(data: ClaimsReportData): Promise<Blob
 export function reportFileName(prefix: string, reportDate: string): string {
   return `${prefix}_${reportDate}.pdf`;
 }
+
+// ---- Period summary reports (daily / weekly / monthly downloads) ----
+
+export interface ReceptionPeriodRow {
+  reportDate: string;
+  receptionistName: string;
+  staffId: string;
+  admissionsTotal: number;
+  outpatientsTotal: number;
+  unworkedAdmissionsTotal: number;
+  unworkedOutpatientsTotal: number;
+}
+
+export interface ReceptionPeriodReportData {
+  periodLabel: string;
+  rangeStart: string;
+  rangeEnd: string;
+  reports: ReceptionPeriodRow[];
+  generatedAtLabel: string;
+}
+
+export async function buildReceptionPeriodPdf(data: ReceptionPeriodReportData): Promise<Blob> {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const width = 297;
+  let y = await drawReportHeaderWide(doc, {
+    accent: ORANGE,
+    title: "RECEPTION PERIOD SUMMARY REPORT",
+    dateLabel: `${data.rangeStart} to ${data.rangeEnd}`,
+    width,
+  });
+
+  y = drawMetaTableWide(doc, y, width, [
+    ["Period:", data.periodLabel, "Reports included:", String(data.reports.length)],
+    ["Generated:", data.generatedAtLabel, "Status:", "Summary"],
+  ]);
+
+  y = drawSectionTitle(doc, y + 2, "SUBMISSIONS IN PERIOD");
+  const detailHead = [
+    ["#", "Report Date", "Receptionist", "Staff ID", "Admissions", "Outpatients", "Unworked Admissions", "Unworked Outpatients"],
+  ];
+  const detailBody = data.reports.map((row, index) => [
+    String(index + 1),
+    row.reportDate,
+    row.receptionistName,
+    row.staffId,
+    String(row.admissionsTotal),
+    String(row.outpatientsTotal),
+    String(row.unworkedAdmissionsTotal),
+    String(row.unworkedOutpatientsTotal),
+  ]);
+  const totals = data.reports.reduce(
+    (acc, row) => ({
+      admissions: acc.admissions + row.admissionsTotal,
+      outpatients: acc.outpatients + row.outpatientsTotal,
+      unworkedAdmissions: acc.unworkedAdmissions + row.unworkedAdmissionsTotal,
+      unworkedOutpatients: acc.unworkedOutpatients + row.unworkedOutpatientsTotal,
+    }),
+    { admissions: 0, outpatients: 0, unworkedAdmissions: 0, unworkedOutpatients: 0 },
+  );
+  autoTable(doc, {
+    startY: y,
+    head: detailHead,
+    body: detailBody,
+    foot: [["", "Period Total", "", "", String(totals.admissions), String(totals.outpatients), String(totals.unworkedAdmissions), String(totals.unworkedOutpatients)]],
+    theme: "grid",
+    headStyles: { fillColor: ORANGE, textColor: [255, 255, 255], fontSize: 9 },
+    footStyles: { fillColor: LIGHT_FILL, textColor: DARK, fontStyle: "bold", fontSize: 9 },
+    styles: { fontSize: 9, cellPadding: 2.5, textColor: DARK },
+    columnStyles: {
+      0: { cellWidth: 12 },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+      7: { halign: "right" },
+    },
+    margin: { left: 14, right: 14 },
+  });
+  y = lastTableY(doc, y) + 10;
+
+  y = drawSectionTitle(doc, y + 2, "PERIOD SUMMARY");
+  drawSummaryTableWide(doc, y, ORANGE, width, [
+    ["Total admissions", String(totals.admissions)],
+    ["Total outpatients", String(totals.outpatients)],
+    ["Total unworked admissions", String(totals.unworkedAdmissions)],
+    ["Total unworked outpatients", String(totals.unworkedOutpatients)],
+    ["Reports submitted", String(data.reports.length)],
+  ]);
+
+  drawSignatureBlock(doc, Math.min(y + 10, 190), "Prepared by (Reception)");
+  drawPageFootersWide(doc, width);
+  return doc.output("blob");
+}
+
+export interface ClaimsPeriodRow {
+  reportDate: string;
+  officerName: string;
+  officerId: string;
+  outpatientClaimedTotal: number;
+  outpatientPendingTotal: number;
+  inpatientClaimedTotal: number;
+  inpatientPendingTotal: number;
+}
+
+export interface ClaimsPeriodReportData {
+  periodLabel: string;
+  rangeStart: string;
+  rangeEnd: string;
+  reports: ClaimsPeriodRow[];
+  generatedAtLabel: string;
+}
+
+export async function buildClaimsPeriodPdf(data: ClaimsPeriodReportData): Promise<Blob> {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const width = 297;
+  let y = await drawReportHeaderWide(doc, {
+    accent: BLUE,
+    title: "CLAIMS PERIOD SUMMARY REPORT",
+    dateLabel: `${data.rangeStart} to ${data.rangeEnd}`,
+    width,
+  });
+
+  y = drawMetaTableWide(doc, y, width, [
+    ["Period:", data.periodLabel, "Reports included:", String(data.reports.length)],
+    ["Generated:", data.generatedAtLabel, "Status:", "Summary"],
+  ]);
+
+  y = drawSectionTitle(doc, y + 2, "SUBMISSIONS IN PERIOD");
+  const detailBody = data.reports.map((row, index) => [
+    String(index + 1),
+    row.reportDate,
+    row.officerName,
+    row.officerId,
+    String(row.outpatientClaimedTotal),
+    String(row.outpatientPendingTotal),
+    String(row.inpatientClaimedTotal),
+    String(row.inpatientPendingTotal),
+  ]);
+  const totals = data.reports.reduce(
+    (acc, row) => ({
+      outClaimed: acc.outClaimed + row.outpatientClaimedTotal,
+      outPending: acc.outPending + row.outpatientPendingTotal,
+      inClaimed: acc.inClaimed + row.inpatientClaimedTotal,
+      inPending: acc.inPending + row.inpatientPendingTotal,
+    }),
+    { outClaimed: 0, outPending: 0, inClaimed: 0, inPending: 0 },
+  );
+  autoTable(doc, {
+    startY: y,
+    head: [["#", "Report Date", "Claims Officer", "Officer ID", "Out. Claimed", "Out. Pending", "In. Claimed", "In. Pending"]],
+    body: detailBody,
+    foot: [["", "Period Total", "", "", String(totals.outClaimed), String(totals.outPending), String(totals.inClaimed), String(totals.inPending)]],
+    theme: "grid",
+    headStyles: { fillColor: BLUE, textColor: [255, 255, 255], fontSize: 9 },
+    footStyles: { fillColor: LIGHT_FILL, textColor: DARK, fontStyle: "bold", fontSize: 9 },
+    styles: { fontSize: 9, cellPadding: 2.5, textColor: DARK },
+    columnStyles: {
+      0: { cellWidth: 12 },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+      7: { halign: "right" },
+    },
+    margin: { left: 14, right: 14 },
+  });
+  y = lastTableY(doc, y) + 10;
+
+  y = drawSectionTitle(doc, y + 2, "PERIOD SUMMARY");
+  drawSummaryTableWide(doc, y, BLUE, width, [
+    ["Outpatient — Claims Claimed", String(totals.outClaimed)],
+    ["Outpatient — Pending Claims", String(totals.outPending)],
+    ["Inpatient — Claims Claimed", String(totals.inClaimed)],
+    ["Inpatient — Pending Claims", String(totals.inPending)],
+    ["Reports submitted", String(data.reports.length)],
+  ]);
+
+  drawSignatureBlock(doc, Math.min(y + 10, 190), "Prepared by (Claims)");
+  drawPageFootersWide(doc, width);
+  return doc.output("blob");
+}
+
+// Landscape helpers for the period summary pages.
+
+interface WideHeaderOptions extends ReportHeaderOptions {
+  width: number;
+}
+
+async function drawReportHeaderWide(doc: jsPDF, opts: WideHeaderOptions): Promise<number> {
+  const logo = await getLogoDataUrl();
+  if (logo) {
+    doc.addImage(logo, "PNG", 14, 12, 20, 20);
+  }
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(...ORANGE);
+  doc.text(ORG_NAME, 40, 19);
+  doc.setFontSize(11);
+  doc.setTextColor(...DARK);
+  doc.text(opts.title, 40, 26);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(...GRAY);
+  doc.text(`Report Date: ${opts.dateLabel}`, opts.width - 14, 19, { align: "right" });
+  doc.setDrawColor(...opts.accent);
+  doc.setLineWidth(0.8);
+  doc.line(14, 36, opts.width - 14, 36);
+  return 44;
+}
+
+function drawMetaTableWide(doc: jsPDF, startY: number, width: number, cells: string[][]): number {
+  const panelTop = startY - 2;
+  doc.setFillColor(...LIGHT_FILL);
+  doc.rect(14, panelTop, width - 28, 14, "F");
+  autoTable(doc, {
+    startY,
+    body: cells,
+    theme: "plain",
+    styles: { fontSize: 9, cellPadding: 1.5, textColor: GRAY },
+    columnStyles: {
+      0: { fontStyle: "bold", textColor: DARK, cellWidth: 38 },
+      1: { textColor: DARK, cellWidth: 70 },
+      2: { fontStyle: "bold", textColor: DARK, cellWidth: 38 },
+      3: { textColor: DARK },
+    },
+    margin: { left: 14, right: 14 },
+  });
+  return lastTableY(doc, startY) + 8;
+}
+
+function drawSummaryTableWide(
+  doc: jsPDF,
+  startY: number,
+  accent: [number, number, number],
+  width: number,
+  rows: [string, string][],
+) {
+  autoTable(doc, {
+    startY,
+    head: [["Summary", "Count"]],
+    body: rows,
+    theme: "grid",
+    headStyles: { fillColor: accent, textColor: [255, 255, 255], fontSize: 9 },
+    styles: { fontSize: 9, cellPadding: 2.5, textColor: DARK },
+    columnStyles: { 1: { halign: "right", cellWidth: 40 } },
+    margin: { left: 14, right: width - 14 - 120 },
+  });
+}
+
+function drawPageFootersWide(doc: jsPDF, width: number) {
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...GRAY);
+    doc.text(`${ORG_NAME} — Internal Report`, 14, 205);
+    doc.text(`Page ${page} of ${pageCount}`, width - 14, 205, { align: "right" });
+  }
+}
