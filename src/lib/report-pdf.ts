@@ -362,13 +362,6 @@ export async function buildReceptionPeriodPdf(data: ReceptionPeriodReportData): 
   y = lastTableY(doc, y) + 10;
 
   y = drawSectionTitle(doc, y + 2, "PERIOD SUMMARY");
-  drawSummaryTableWide(doc, y, ORANGE, width, [
-    ["Total admissions", String(totals.admissions)],
-    ["Total outpatients", String(totals.outpatients)],
-    ["Total unworked admissions", String(totals.unworkedAdmissions)],
-    ["Total unworked outpatients", String(totals.unworkedOutpatients)],
-    ["Reports submitted", String(data.reports.length)],
-  ]);
   const summaryEnd = drawSummaryTableWide(doc, y, ORANGE, width, [
     ["Total admissions", String(totals.admissions)],
     ["Total outpatients", String(totals.outpatients)],
@@ -456,13 +449,6 @@ export async function buildClaimsPeriodPdf(data: ClaimsPeriodReportData): Promis
   y = lastTableY(doc, y) + 10;
 
   y = drawSectionTitle(doc, y + 2, "PERIOD SUMMARY");
-  drawSummaryTableWide(doc, y, BLUE, width, [
-    ["Outpatient — Claims Claimed", String(totals.outClaimed)],
-    ["Outpatient — Pending Claims", String(totals.outPending)],
-    ["Inpatient — Claims Claimed", String(totals.inClaimed)],
-    ["Inpatient — Pending Claims", String(totals.inPending)],
-    ["Reports submitted", String(data.reports.length)],
-  ]);
   const summaryEnd = drawSummaryTableWide(doc, y, BLUE, width, [
     ["Outpatient — Claims Claimed", String(totals.outClaimed)],
     ["Outpatient — Pending Claims", String(totals.outPending)],
