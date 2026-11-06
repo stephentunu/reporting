@@ -369,8 +369,15 @@ export async function buildReceptionPeriodPdf(data: ReceptionPeriodReportData): 
     ["Total unworked outpatients", String(totals.unworkedOutpatients)],
     ["Reports submitted", String(data.reports.length)],
   ]);
+  const summaryEnd = drawSummaryTableWide(doc, y, ORANGE, width, [
+    ["Total admissions", String(totals.admissions)],
+    ["Total outpatients", String(totals.outpatients)],
+    ["Total unworked admissions", String(totals.unworkedAdmissions)],
+    ["Total unworked outpatients", String(totals.unworkedOutpatients)],
+    ["Reports submitted", String(data.reports.length)],
+  ]);
 
-  drawSignatureBlock(doc, Math.min(y + 10, 190), "Prepared by (Reception)");
+  drawSignatureBlock(doc, Math.min(summaryEnd + 10, 190), "Prepared by (Reception)");
   drawPageFootersWide(doc, width);
   return doc.output("blob");
 }
@@ -456,8 +463,15 @@ export async function buildClaimsPeriodPdf(data: ClaimsPeriodReportData): Promis
     ["Inpatient — Pending Claims", String(totals.inPending)],
     ["Reports submitted", String(data.reports.length)],
   ]);
+  const summaryEnd = drawSummaryTableWide(doc, y, BLUE, width, [
+    ["Outpatient — Claims Claimed", String(totals.outClaimed)],
+    ["Outpatient — Pending Claims", String(totals.outPending)],
+    ["Inpatient — Claims Claimed", String(totals.inClaimed)],
+    ["Inpatient — Pending Claims", String(totals.inPending)],
+    ["Reports submitted", String(data.reports.length)],
+  ]);
 
-  drawSignatureBlock(doc, Math.min(y + 10, 190), "Prepared by (Claims)");
+  drawSignatureBlock(doc, Math.min(summaryEnd + 10, 190), "Prepared by (Claims)");
   drawPageFootersWide(doc, width);
   return doc.output("blob");
 }
@@ -516,7 +530,7 @@ function drawSummaryTableWide(
   accent: [number, number, number],
   width: number,
   rows: [string, string][],
-) {
+): number {
   autoTable(doc, {
     startY,
     head: [["Summary", "Count"]],
@@ -527,6 +541,7 @@ function drawSummaryTableWide(
     columnStyles: { 1: { halign: "right", cellWidth: 40 } },
     margin: { left: 14, right: width - 14 - 120 },
   });
+  return lastTableY(doc, startY);
 }
 
 function drawPageFootersWide(doc: jsPDF, width: number) {
