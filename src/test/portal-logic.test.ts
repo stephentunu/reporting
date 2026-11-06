@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADMISSION_CATEGORIES,
+  OUTPATIENT_CATEGORIES,
   authenticate,
   claimsColumnTotals,
   grandTotal,
   parseCount,
+  periodRange,
   unworkedTotal,
+  withinPeriod,
 } from "@/lib/portal-logic";
 
 // KIJANAHERI REPORTS rule checks: demo credentials, role routing and live totals.
@@ -26,6 +30,43 @@ describe("Portal authentication", () => {
   it("rejects a wrong password and an unknown email", () => {
     expect(authenticate("reception@kijanaheri.co.ke", "claims").ok).toBe(false);
     expect(authenticate("nobody@example.com", "reception").ok).toBe(false);
+  });
+});
+
+describe("Reception categories", () => {
+  it("offers Cash and Other alongside the insurance types for admissions and outpatients", () => {
+    expect(ADMISSION_CATEGORIES).toContain("Cash");
+    expect(ADMISSION_CATEGORIES).toContain("Other");
+    expect(OUTPATIENT_CATEGORIES).toContain("Cash");
+    expect(OUTPATIENT_CATEGORIES).toContain("Other");
+  });
+});
+
+describe("Period summaries", () => {
+  it("daily covers today only", () => {
+    const range = periodRange("daily", "2026-11-02");
+    expect(range.start).toBe("2026-11-02");
+    expect(range.end).toBe("2026-11-02");
+  });
+
+  it("weekly covers the last 7 days ending today", () => {
+    const range = periodRange("weekly", "2026-11-02");
+    expect(range.start).toBe("2026-10-27");
+    expect(range.end).toBe("2026-11-02");
+  });
+
+  it("monthly starts on the first day of the current month", () => {
+    const range = periodRange("monthly", "2026-11-02");
+    expect(range.start).toBe("2026-11-01");
+    expect(range.end).toBe("2026-11-02");
+  });
+
+  it("includes report dates inside the period and excludes ones outside it", () => {
+    const range = periodRange("weekly", "2026-11-02");
+    expect(withinPeriod("2026-10-27", range)).toBe(true);
+    expect(withinPeriod("2026-11-02", range)).toBe(true);
+    expect(withinPeriod("2026-10-26", range)).toBe(false);
+    expect(withinPeriod("2026-11-03", range)).toBe(false);
   });
 });
 
