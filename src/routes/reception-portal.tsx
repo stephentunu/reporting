@@ -253,11 +253,12 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   };
 
   const handleSignatureChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     if (file.type !== "image/png" && file.type !== "image/jpeg") {
       toast.error("Choose a PNG or JPEG image for the digital signature.");
-      event.currentTarget.value = "";
+      input.value = "";
       return;
     }
     try {
@@ -265,7 +266,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
       setSignatureFileName(file.name);
     } catch {
       toast.error("That image could not be read. Choose a valid PNG or JPEG signature.");
-      event.currentTarget.value = "";
+      input.value = "";
     }
   };
 
