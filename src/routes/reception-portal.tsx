@@ -363,7 +363,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         staffId: record.staff_id,
         admissions,
         outpatients,
-        signatureImageDataUrl: signatureImageDataUrl ?? undefined,
+        ...(signatureImageDataUrl ? { signatureImageDataUrl } : {}),
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });
       onSaved();
