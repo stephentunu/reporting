@@ -19,6 +19,7 @@ export interface ReceptionReportData {
   staffId: string;
   admissions: CountRow[];
   outpatients: CountRow[];
+  signatureImageDataUrl?: string;
   generatedAtLabel: string;
 }
 
@@ -191,7 +192,17 @@ function drawSummaryTable(doc: jsPDF, startY: number, accent: [number, number, n
   return lastTableY(doc, startY) + 12;
 }
 
-function drawSignatureBlock(doc: jsPDF, y: number, leftLabel: string) {
+function drawSignatureBlock(doc: jsPDF, y: number, leftLabel: string, signatureImageDataUrl?: string) {
+  if (signatureImageDataUrl) {
+    const { width: imageWidth, height: imageHeight } = doc.getImageProperties(signatureImageDataUrl);
+    if (imageWidth > 0 && imageHeight > 0) {
+      const scale = Math.min(60 / imageWidth, 13 / imageHeight);
+      const width = imageWidth * scale;
+      const height = imageHeight * scale;
+      const imageFormat = signatureImageDataUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+      doc.addImage(signatureImageDataUrl, imageFormat, 20, y - height - 1, width, height);
+    }
+  }
   doc.setDrawColor(...DARK);
   doc.setLineWidth(0.4);
   doc.line(20, y, 85, y);
@@ -241,7 +252,7 @@ export async function buildReceptionReportPdf(data: ReceptionReportData): Promis
     countHeader: "Patient Count",
   });
 
-  drawSignatureBlock(doc, Math.min(y + 10, 272), "Receptionist Signature");
+  drawSignatureBlock(doc, Math.min(y + 10, 272), "Receptionist Signature", data.signatureImageDataUrl);
   drawPageFooters(doc);
   return doc.output("blob");
 }

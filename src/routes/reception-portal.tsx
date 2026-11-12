@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -235,6 +235,9 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   const [name, setName] = useState("");
   const [staffId, setStaffId] = useState("");
   const [reportDate, setReportDate] = useState(todayIso());
+  const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null);
+  const [signatureFileName, setSignatureFileName] = useState("");
+  const signatureInputRef = useRef<HTMLInputElement>(null);
   const [generating, setGenerating] = useState(false);
 
   const admissionsTotal = grandTotal(admissions);
@@ -247,6 +250,30 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
     value: string,
   ) => {
     setter((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: parseCount(value) } : row)));
+  };
+
+  const handleSignatureChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.type !== "image/png" && file.type !== "image/jpeg") {
+      toast.error("Choose a PNG or JPEG image for the digital signature.");
+      input.value = "";
+      return;
+    }
+    try {
+      setSignatureImageDataUrl(await readSignatureImage(file));
+      setSignatureFileName(file.name);
+    } catch {
+      toast.error("That image could not be read. Choose a valid PNG or JPEG signature.");
+      input.value = "";
+    }
+  };
+
+  const removeSignature = () => {
+    setSignatureImageDataUrl(null);
+    setSignatureFileName("");
+    if (signatureInputRef.current) signatureInputRef.current.value = "";
   };
 
   const countTable = (
@@ -337,6 +364,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         staffId: record.staff_id,
         admissions,
         outpatients,
+        ...(signatureImageDataUrl ? { signatureImageDataUrl } : {}),
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });
       onSaved();
@@ -344,6 +372,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
       toast.success("Report generated and saved to submission history.");
       setAdmissions((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
       setOutpatients((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
+      removeSignature();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to generate the report.");
     } finally {
@@ -381,7 +410,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         <div className="border-b border-border px-4 py-3">
           <h3 className="text-sm font-semibold">Report details</h3>
         </div>
-        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="receptionist-name">Receptionist Full Name</Label>
             <Input id="receptionist-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Jane Wanjiru" required />
@@ -393,6 +422,26 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
           <div className="space-y-1.5">
             <Label htmlFor="report-date">Reporting Date</Label>
             <Input id="report-date" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="reception-signature">Digital Signature (Optional)</Label>
+            <Input
+              ref={signatureInputRef}
+              id="reception-signature"
+              type="file"
+              accept="image/png,image/jpeg"
+              onChange={handleSignatureChange}
+            />
+            <p className="text-xs text-muted-foreground">PNG or JPEG. Added to this PDF only; not retained in submission history.</p>
+            {signatureImageDataUrl && (
+              <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2">
+                <img src={signatureImageDataUrl} alt="Digital signature preview" className="h-14 w-36 object-contain" />
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{signatureFileName}</span>
+                <Button type="button" variant="outline" size="sm" onClick={removeSignature}>
+                  Remove
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -410,6 +459,25 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
       />
     </div>
   );
+}
+
+function readSignatureImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image."));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("Could not read image."));
+        return;
+      }
+      const image = new Image();
+      image.onload = () => resolve(result);
+      image.onerror = () => reject(new Error("Invalid image."));
+      image.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function recordToPdfData(r: ReceptionReportRecord): ReceptionReportData {
