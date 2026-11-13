@@ -15,6 +15,13 @@
       "when": 1793288759190,
       "tag": "0001_add_unworked_claims_and_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794583444144,
+      "tag": "0002_department_reporting_and_remarks",
+      "breakpoints": true
     }
   ]
 }
