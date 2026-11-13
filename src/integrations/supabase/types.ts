@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      anc_reports: {
+        Row: {
+          created_at: string
+          first_ancs: number
+          id: string
+          remarks: string | null
+          report_date: string
+          reporter_name: string
+          revisits: number
+          staff_id: string
+          total_patients: number
+        }
+        Insert: {
+          created_at?: string
+          first_ancs?: number
+          id?: string
+          remarks?: string | null
+          report_date: string
+          reporter_name: string
+          revisits?: number
+          staff_id: string
+          total_patients?: number
+        }
+        Update: {
+          created_at?: string
+          first_ancs?: number
+          id?: string
+          remarks?: string | null
+          report_date?: string
+          reporter_name?: string
+          revisits?: number
+          staff_id?: string
+          total_patients?: number
+        }
+        Relationships: []
+      }
       audit_events: {
         Row: {
           action: string
@@ -41,6 +77,51 @@ export type Database = {
         }
         Relationships: []
       }
+      cashier_reports: {
+        Row: {
+          ambulance_till: number
+          created_at: string
+          id: string
+          kcb: number
+          pending_charges: number
+          pochi_la_biashara: number
+          remarks: string | null
+          report_date: string
+          reporter_name: string
+          send_money: number
+          staff_id: string
+          total_collected: number
+        }
+        Insert: {
+          ambulance_till?: number
+          created_at?: string
+          id?: string
+          kcb?: number
+          pending_charges?: number
+          pochi_la_biashara?: number
+          remarks?: string | null
+          report_date: string
+          reporter_name: string
+          send_money?: number
+          staff_id: string
+          total_collected?: number
+        }
+        Update: {
+          ambulance_till?: number
+          created_at?: string
+          id?: string
+          kcb?: number
+          pending_charges?: number
+          pochi_la_biashara?: number
+          remarks?: string | null
+          report_date?: string
+          reporter_name?: string
+          send_money?: number
+          staff_id?: string
+          total_collected?: number
+        }
+        Relationships: []
+      }
       claims_reports: {
         Row: {
           created_at: string
@@ -53,6 +134,7 @@ export type Database = {
           outpatient_claimed_total: number
           outpatient_claims: Json
           outpatient_pending_total: number
+          remarks: string | null
           report_date: string
         }
         Insert: {
@@ -66,6 +148,7 @@ export type Database = {
           outpatient_claimed_total?: number
           outpatient_claims: Json
           outpatient_pending_total?: number
+          remarks?: string | null
           report_date: string
         }
         Update: {
@@ -79,7 +162,41 @@ export type Database = {
           outpatient_claimed_total?: number
           outpatient_claims?: Json
           outpatient_pending_total?: number
+          remarks?: string | null
           report_date?: string
+        }
+        Relationships: []
+      }
+      mch_reports: {
+        Row: {
+          created_at: string
+          id: string
+          payment_counts: Json
+          remarks: string | null
+          report_date: string
+          reporter_name: string
+          staff_id: string
+          total_patients: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          payment_counts?: Json
+          remarks?: string | null
+          report_date: string
+          reporter_name: string
+          staff_id: string
+          total_patients?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          payment_counts?: Json
+          remarks?: string | null
+          report_date?: string
+          reporter_name?: string
+          staff_id?: string
+          total_patients?: number
         }
         Relationships: []
       }
@@ -92,7 +209,9 @@ export type Database = {
           outpatients: Json
           outpatients_total: number
           receptionist_name: string
+          remarks: string | null
           report_date: string
+          signature_data_url: string | null
           staff_id: string
           unworked_admissions_total: number
           unworked_outpatients_total: number
@@ -105,7 +224,9 @@ export type Database = {
           outpatients: Json
           outpatients_total?: number
           receptionist_name: string
+          remarks?: string | null
           report_date: string
+          signature_data_url?: string | null
           staff_id: string
           unworked_admissions_total?: number
           unworked_outpatients_total?: number
@@ -118,7 +239,9 @@ export type Database = {
           outpatients?: Json
           outpatients_total?: number
           receptionist_name?: string
+          remarks?: string | null
           report_date?: string
+          signature_data_url?: string | null
           staff_id?: string
           unworked_admissions_total?: number
           unworked_outpatients_total?: number
