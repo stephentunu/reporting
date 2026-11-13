@@ -211,6 +211,7 @@ export type Database = {
           receptionist_name: string
           remarks: string | null
           report_date: string
+          signature_data_url: string | null
           staff_id: string
           unworked_admissions_total: number
           unworked_outpatients_total: number
@@ -225,6 +226,7 @@ export type Database = {
           receptionist_name: string
           remarks?: string | null
           report_date: string
+          signature_data_url?: string | null
           staff_id: string
           unworked_admissions_total?: number
           unworked_outpatients_total?: number
@@ -239,6 +241,7 @@ export type Database = {
           receptionist_name?: string
           remarks?: string | null
           report_date?: string
+          signature_data_url?: string | null
           staff_id?: string
           unworked_admissions_total?: number
           unworked_outpatients_total?: number

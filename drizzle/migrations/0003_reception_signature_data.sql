@@ -1,0 +1,1 @@
+ALTER TABLE public.reception_reports ADD COLUMN IF NOT EXISTS signature_data_url text;
