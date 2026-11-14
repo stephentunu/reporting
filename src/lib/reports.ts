@@ -73,7 +73,7 @@ export interface ReceptionReportInput {
   staffId: string;
   admissions: CountRow[];
   outpatients: CountRow[];
-  remarks: string;
+  remarks?: string;
   signatureDataUrl?: string;
 }
 
@@ -83,7 +83,7 @@ export interface ClaimsReportInput {
   officerId: string;
   outpatient: ClaimsRow[];
   inpatient: ClaimsRow[];
-  remarks: string;
+  remarks?: string;
 }
 
 export interface DepartmentReportInput {
@@ -111,7 +111,7 @@ export async function insertReceptionReport(input: ReceptionReportInput): Promis
       outpatients_total: grandTotal(input.outpatients),
       unworked_admissions_total: unworkedTotal(input.admissions),
       unworked_outpatients_total: unworkedTotal(input.outpatients),
-      remarks: input.remarks,
+      remarks: input.remarks ?? null,
       ...(input.signatureDataUrl ? { signature_data_url: input.signatureDataUrl } : {}),
     })
     .select()
@@ -145,7 +145,7 @@ export async function insertClaimsReport(input: ClaimsReportInput): Promise<Clai
       outpatient_pending_total: out.pending,
       inpatient_claimed_total: inp.claimed,
       inpatient_pending_total: inp.pending,
-      remarks: input.remarks,
+      remarks: input.remarks ?? null,
     })
     .select()
     .single();

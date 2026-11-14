@@ -89,7 +89,13 @@ export function getSession(): PortalSession | null {
     const raw = window.localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PortalSession;
-    if (parsed.role !== "reception" && parsed.role !== "claims" && parsed.role !== "anc" && parsed.role !== "mch" && parsed.role !== "cashier") return null;
+    if (
+      parsed.role !== "reception" &&
+      parsed.role !== "claims" &&
+      parsed.role !== "anc" &&
+      parsed.role !== "mch" &&
+      parsed.role !== "cashier"
+    ) return null;
     return parsed;
   } catch {
     return null;

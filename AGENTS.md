@@ -16,3 +16,4 @@
 - An inline capture-phase submit blocker lives in `src/routes/__root.tsx`: every form here is React-handled, and blocking native submit stops pre-hydration clicks from reloading the page and leaking form values into the URL.
 - PDF reports are generated entirely client-side with jsPDF + jspdf-autotable (`src/lib/report-pdf.ts`); history rows are re-rendered into PDFs on demand, nothing is stored as files.
 - Portal UI (sidebar, breadcrumbs, tabs) is shared via `src/components/portal-shell.tsx`; each portal route owns its Dashboard / Entry / History tab state.
+- Department portals use role-specific route entry files that delegate to one shared department workflow, with department metric rules and PDF layout isolated in dedicated pure logic and report modules to prevent portal behavior from drifting.
