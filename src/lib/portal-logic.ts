@@ -1,6 +1,6 @@
 // KIJANAHERI REPORTS — shared portal logic (pure, testable).
 
-export type PortalRole = "reception" | "claims";
+export type PortalRole = "reception" | "claims" | "anc" | "mch" | "cashier";
 
 export interface DemoAccount {
   role: PortalRole;
@@ -25,6 +25,27 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "claims@kijanaheri.co.ke",
     password: "claims",
     redirectTo: "/claims-portal",
+  },
+  {
+    role: "anc",
+    label: "ANC Team",
+    email: "anc@kijanaheri.co.ke",
+    password: "antenatal",
+    redirectTo: "/anc-portal",
+  },
+  {
+    role: "mch",
+    label: "MCH Team",
+    email: "mch@kijanaheri.co.ke",
+    password: "maternity",
+    redirectTo: "/mch-portal",
+  },
+  {
+    role: "cashier",
+    label: "Cashier",
+    email: "cashier@kijanaheri.co.ke",
+    password: "cashier",
+    redirectTo: "/cashier-portal",
   },
 ];
 
@@ -68,7 +89,13 @@ export function getSession(): PortalSession | null {
     const raw = window.localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PortalSession;
-    if (parsed.role !== "reception" && parsed.role !== "claims") return null;
+    if (
+      parsed.role !== "reception" &&
+      parsed.role !== "claims" &&
+      parsed.role !== "anc" &&
+      parsed.role !== "mch" &&
+      parsed.role !== "cashier"
+    ) return null;
     return parsed;
   } catch {
     return null;
