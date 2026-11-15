@@ -217,10 +217,10 @@ export async function insertDepartmentReport(
     .from("cashier_reports")
     .insert({
       ...shared,
-      pochi_la_biashara: amounts.pochi_la_biashara ?? 0,
-      kcb: amounts.kcb ?? 0,
-      ambulance_till: amounts.ambulance_till ?? 0,
-      send_money: amounts.send_money ?? 0,
+      pochi_la_biashara: amounts["pochi_la_biashara"] ?? 0,
+      kcb: amounts["kcb"] ?? 0,
+      ambulance_till: amounts["ambulance_till"] ?? 0,
+      send_money: amounts["send_money"] ?? 0,
       total_collected: CASHIER_COLLECTION_MODES.reduce((sum, mode) => sum + (amounts[mode.key] ?? 0), 0),
       pending_charges: input.pendingCharges ?? 0,
     })
