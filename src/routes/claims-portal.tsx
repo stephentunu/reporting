@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -240,6 +241,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   const [officerName, setOfficerName] = useState("");
   const [officerId, setOfficerId] = useState("");
   const [submissionDate, setSubmissionDate] = useState(todayIso());
+  const [remarks, setRemarks] = useState("");
   const [generating, setGenerating] = useState(false);
   const [previewData, setPreviewData] = useState<ReportPreview | null>(null);
 
@@ -363,6 +365,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         officerId: officerId.trim(),
         outpatient,
         inpatient,
+        remarks: remarks.trim(),
       });
       await logAuditEvent({
         portal: "claims",
@@ -380,6 +383,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         officerId: record.officer_id,
         outpatient,
         inpatient,
+        remarks: record.remarks ?? "",
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });
       onSaved();
@@ -422,6 +426,10 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
             <Label htmlFor="submission-date">Submission Date</Label>
             <Input id="submission-date" type="date" value={submissionDate} onChange={(e) => setSubmissionDate(e.target.value)} />
           </div>
+          <div className="space-y-1.5 md:col-span-3">
+            <Label htmlFor="claims-remarks">Remarks — challenges, actions taken, or attention needed</Label>
+            <Textarea id="claims-remarks" value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Describe challenges, actions taken, or items needing attention." rows={3} />
+          </div>
         </div>
       </section>
 
@@ -451,6 +459,7 @@ function recordToPdfData(r: ClaimsReportRecord): ClaimsReportData {
     officerId: r.officer_id,
     outpatient: (r.outpatient_claims ?? []) as ClaimsRow[],
     inpatient: (r.inpatient_claims ?? []) as ClaimsRow[],
+    remarks: r.remarks ?? "",
     generatedAtLabel: formatTimestamp(r.created_at),
   };
 }
