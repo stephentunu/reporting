@@ -37,6 +37,9 @@ export const Route = createFileRoute("/login")({
 const roleLabels: Record<PortalRole, string> = {
   reception: "Receptionist",
   claims: "Claims Officer",
+  anc: "ANC Team",
+  mch: "MCH Team",
+  cashier: "Cashier",
 };
 
 function LoginPage() {
@@ -142,7 +145,7 @@ function LoginPage() {
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Role switcher (demo)
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {DEMO_ACCOUNTS.map((account) => (
                 <Button key={account.role} type="button" variant="outline" size="sm" onClick={() => prefill(account.role)}>
                   <UserRound className="mr-1 h-3.5 w-3.5" />

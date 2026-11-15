@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -238,6 +239,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   const [signatureImageDataUrl, setSignatureImageDataUrl] = useState<string | null>(null);
   const [signatureFileName, setSignatureFileName] = useState("");
   const signatureInputRef = useRef<HTMLInputElement>(null);
+  const [remarks, setRemarks] = useState("");
   const [generating, setGenerating] = useState(false);
 
   const admissionsTotal = grandTotal(admissions);
@@ -258,6 +260,11 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
     if (!file) return;
     if (file.type !== "image/png" && file.type !== "image/jpeg") {
       toast.error("Choose a PNG or JPEG image for the digital signature.");
+      input.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Choose a signature image smaller than 2 MB.");
       input.value = "";
       return;
     }
@@ -347,6 +354,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         staffId: staffId.trim(),
         admissions,
         outpatients,
+        remarks: remarks.trim(),
       });
       await logAuditEvent({
         portal: "reception",
@@ -365,6 +373,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         admissions,
         outpatients,
         ...(signatureImageDataUrl ? { signatureImageDataUrl } : {}),
+        remarks: record.remarks ?? "",
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });
       onSaved();
@@ -372,6 +381,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
       toast.success("Report generated and saved to submission history.");
       setAdmissions((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
       setOutpatients((rows) => rows.map((row) => ({ ...row, count: 0, unworked: 0 })));
+      setRemarks("");
       removeSignature();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to generate the report.");
@@ -432,7 +442,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
               accept="image/png,image/jpeg"
               onChange={handleSignatureChange}
             />
-            <p className="text-xs text-muted-foreground">PNG or JPEG. Added to this PDF only; not retained in submission history.</p>
+            <p className="text-xs text-muted-foreground">PNG or JPEG, up to 2 MB. Included in this PDF only; signature images are not stored.</p>
             {signatureImageDataUrl && (
               <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2">
                 <img src={signatureImageDataUrl} alt="Digital signature preview" className="h-14 w-36 object-contain" />
@@ -442,6 +452,10 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
                 </Button>
               </div>
             )}
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label htmlFor="reception-remarks">Remarks — challenges, actions taken, or attention needed</Label>
+            <Textarea id="reception-remarks" value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Describe challenges, actions taken, or items needing attention." rows={3} />
           </div>
         </div>
       </section>
@@ -487,6 +501,8 @@ function recordToPdfData(r: ReceptionReportRecord): ReceptionReportData {
     staffId: r.staff_id,
     admissions: (r.admissions ?? []) as CountRow[],
     outpatients: (r.outpatients ?? []) as CountRow[],
+    remarks: r.remarks ?? "",
+    ...(r.signature_data_url ? { signatureImageDataUrl: r.signature_data_url } : {}),
     generatedAtLabel: formatTimestamp(r.created_at),
   };
 }
