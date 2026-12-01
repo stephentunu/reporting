@@ -9,8 +9,8 @@ import {
 } from "@/lib/portal-logic";
 import {
   CASHIER_COLLECTION_MODES,
-  DEPARTMENT_DETAILS,
   MCH_PAYMENT_MODES,
+  totalMoney,
   type DepartmentRole,
 } from "@/lib/department-logic";
 
@@ -112,7 +112,7 @@ export async function insertReceptionReport(input: ReceptionReportInput): Promis
       unworked_admissions_total: unworkedTotal(input.admissions),
       unworked_outpatients_total: unworkedTotal(input.outpatients),
       remarks: input.remarks ?? null,
-      ...(input.signatureDataUrl ? { signature_data_url: input.signatureDataUrl } : {}),
+      signature_data_url: input.signatureDataUrl ?? null,
     })
     .select()
     .single();
@@ -205,7 +205,7 @@ export async function insertDepartmentReport(
       staff_id: data.staff_id,
       metrics: {
         total_patients: data.total_patients,
-        ...Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, Number(savedCounts[mode]) || 0])),
+      ...Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, Number(savedCounts[mode]) || 0])),
       },
       remarks: data.remarks,
       created_at: data.created_at,
@@ -221,7 +221,7 @@ export async function insertDepartmentReport(
       kcb: amounts["kcb"] ?? 0,
       ambulance_till: amounts["ambulance_till"] ?? 0,
       send_money: amounts["send_money"] ?? 0,
-      total_collected: CASHIER_COLLECTION_MODES.reduce((sum, mode) => sum + (amounts[mode.key] ?? 0), 0),
+      total_collected: totalMoney(CASHIER_COLLECTION_MODES.map(({ key }) => amounts[key] ?? 0)),
       pending_charges: input.pendingCharges ?? 0,
     })
     .select()
@@ -342,10 +342,6 @@ export async function listAuditEvents(portal: string): Promise<AuditEventRecord[
     .limit(10);
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as AuditEventRecord[];
-}
-
-export function departmentLabel(department: DepartmentRole): string {
-  return DEPARTMENT_DETAILS[department].label;
 }
 
 export async function logAuditEvent(params: {

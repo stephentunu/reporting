@@ -48,21 +48,21 @@ const COLLECTION_LABELS = Object.fromEntries(CASHIER_COLLECTION_MODES.map(({ key
 function metricRows(department: DepartmentRole, metrics: Record<string, number>): [string, string][] {
   if (department === "anc") {
     return [
-      ["Total number of ANC patients", String(metrics.total_patients ?? 0)],
-      ["First ANCs", String(metrics.first_ancs ?? 0)],
-      ["Revisits", String(metrics.revisits ?? 0)],
+      ["Total number of ANC patients", String(metrics["total_patients"] ?? 0)],
+      ["First ANCs", String(metrics["first_ancs"] ?? 0)],
+      ["Revisits", String(metrics["revisits"] ?? 0)],
     ];
   }
   if (department === "mch") {
     return [
-      ["Total number of patients seen", String(metrics.total_patients ?? 0)],
+      ["Total number of patients seen", String(metrics["total_patients"] ?? 0)],
       ...MCH_PAYMENT_MODES.map((mode) => [mode, String(metrics[mode] ?? 0)] as [string, string]),
     ];
   }
   return [
-    ["Total cash collected", formatCurrency(metrics.total_collected ?? 0)],
+    ["Total cash collected", formatCurrency(metrics["total_collected"] ?? 0)],
     ...CASHIER_COLLECTION_MODES.map(({ key, label }) => [label, formatCurrency(metrics[key] ?? 0)] as [string, string]),
-    ["Pending charges", formatCurrency(metrics.pending_charges ?? 0)],
+    ["Pending charges", formatCurrency(metrics["pending_charges"] ?? 0)],
   ];
 }
 
@@ -71,8 +71,8 @@ function formatCurrency(value: number): string {
 }
 
 function metricHeadline(department: DepartmentRole, record: DepartmentReportRecord): string {
-  if (department === "cashier") return `KSh ${formatCurrency(record.metrics.total_collected ?? 0)} collected`;
-  return `${record.metrics.total_patients ?? 0} patients`;
+  if (department === "cashier") return `KSh ${formatCurrency(record.metrics["total_collected"] ?? 0)} collected`;
+  return `${record.metrics["total_patients"] ?? 0} patients`;
 }
 
 export function DepartmentPortal({ department }: { department: DepartmentRole }) {
@@ -127,8 +127,8 @@ function DepartmentDashboard({
   const today = todayIso();
   const todayReports = useMemo(() => reports.filter((report) => report.report_date === today), [reports, today]);
   const currentTotal = department === "cashier"
-    ? todayReports.reduce((sum, report) => sum + (report.metrics.total_collected ?? 0), 0)
-    : todayReports.reduce((sum, report) => sum + (report.metrics.total_patients ?? 0), 0);
+    ? todayReports.reduce((sum, report) => sum + (report.metrics["total_collected"] ?? 0), 0)
+    : todayReports.reduce((sum, report) => sum + (report.metrics["total_patients"] ?? 0), 0);
   const totalLabel = department === "cashier" ? "Cash collected today" : "Patients today";
 
   return (

@@ -355,6 +355,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         admissions,
         outpatients,
         remarks: remarks.trim(),
+        ...(signatureImageDataUrl ? { signatureDataUrl: signatureImageDataUrl } : {}),
       });
       await logAuditEvent({
         portal: "reception",
@@ -442,7 +443,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
               accept="image/png,image/jpeg"
               onChange={handleSignatureChange}
             />
-            <p className="text-xs text-muted-foreground">PNG or JPEG, up to 2 MB. Included in this PDF only; signature images are not stored.</p>
+            <p className="text-xs text-muted-foreground">PNG or JPEG, up to 2 MB. The signature is saved with this report for later downloads.</p>
             {signatureImageDataUrl && (
               <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-2">
                 <img src={signatureImageDataUrl} alt="Digital signature preview" className="h-14 w-36 object-contain" />
@@ -545,6 +546,7 @@ function HistoryView({
           outpatientsTotal: r.outpatients_total,
           unworkedAdmissionsTotal: r.unworked_admissions_total ?? 0,
           unworkedOutpatientsTotal: r.unworked_outpatients_total ?? 0,
+          remarks: r.remarks ?? "None reported",
         })),
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });

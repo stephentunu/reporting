@@ -502,6 +502,7 @@ function HistoryView({
           outpatientPendingTotal: r.outpatient_pending_total,
           inpatientClaimedTotal: r.inpatient_claimed_total,
           inpatientPendingTotal: r.inpatient_pending_total,
+          remarks: r.remarks ?? "None reported",
         })),
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });

@@ -11,6 +11,13 @@ import {
   unworkedTotal,
   withinPeriod,
 } from "@/lib/portal-logic";
+import {
+  CASHIER_COLLECTION_MODES,
+  MCH_PAYMENT_MODES,
+  parseMoney,
+  totalMoney,
+  totalPatients,
+} from "@/lib/department-logic";
 
 // KIJANAHERI REPORTS rule checks: demo credentials, role routing and live totals.
 
@@ -25,6 +32,12 @@ describe("Portal authentication", () => {
     const result = authenticate("claims@kijanaheri.co.ke", "claims");
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.account.redirectTo).toBe("/claims-portal");
+  });
+
+  it("signs each new department account into its matching reporting portal", () => {
+    expect(authenticate("anc@kijanaheri.co.ke", "antenatal")).toMatchObject({ ok: true, account: { redirectTo: "/anc-portal" } });
+    expect(authenticate("mch@kijanaheri.co.ke", "maternity")).toMatchObject({ ok: true, account: { redirectTo: "/mch-portal" } });
+    expect(authenticate("cashier@kijanaheri.co.ke", "cashier")).toMatchObject({ ok: true, account: { redirectTo: "/cashier-portal" } });
   });
 
   it("rejects a wrong password and an unknown email", () => {
@@ -102,5 +115,32 @@ describe("Live form totals", () => {
         { label: "Definite", count: 5 },
       ]),
     ).toBe(3);
+  });
+});
+
+describe("Department report totals", () => {
+  it("adds first ANC visits and revisits into the ANC patient total", () => {
+    expect(totalPatients([7, 13])).toBe(20);
+  });
+
+  it("includes all seven requested MCH payment modes", () => {
+    expect(MCH_PAYMENT_MODES).toEqual(["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE"]);
+    expect(totalPatients([2, 3, 5, 7, 11, 13, 17])).toBe(58);
+  });
+
+  it("includes each requested cashier collection channel and calculates its currency total", () => {
+    expect(CASHIER_COLLECTION_MODES.map((mode) => mode.label)).toEqual([
+      "POCHI LA BIASHARA",
+      "KCB",
+      "AMBULANCE TILL",
+      "SEND MONEY",
+    ]);
+    expect(totalMoney([1250.5, 299.25, 50, 0.25])).toBe(1600);
+  });
+
+  it("rejects negative or invalid money values and rounds cents", () => {
+    expect(parseMoney("-10")).toBe(0);
+    expect(parseMoney("invalid")).toBe(0);
+    expect(parseMoney("10.239")).toBe(10.24);
   });
 });

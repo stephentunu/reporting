@@ -93,29 +93,55 @@ export async function buildDepartmentReportPdf(data: DepartmentPdfData): Promise
   });
 
   const afterTable = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? tableY + 40;
-  const remarksY = Math.min(afterTable + 12, 240);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(...COLORS.dark);
-  doc.text("Remarks — challenges, actions taken, or attention needed", 14, remarksY);
-  doc.setDrawColor(...COLORS.gray);
-  doc.setLineWidth(0.3);
-  doc.rect(14, remarksY + 3, 182, 32);
+  let remarksY = afterTable + 12;
+  if (remarksY > 250) {
+    doc.addPage();
+    remarksY = 30;
+  }
+  const drawRemarksHeading = (continued: boolean) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...COLORS.dark);
+    doc.text(continued ? "Remarks (continued)" : "Remarks — challenges, actions taken, or attention needed", 14, remarksY);
+    remarksY += 7;
+  };
+  drawRemarksHeading(false);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  const remarkLines = doc.splitTextToSize(data.remarks.trim() || "None reported", 174);
-  doc.text(remarkLines.slice(0, 5), 18, remarksY + 9);
+  doc.setTextColor(...COLORS.dark);
+  const remarkLines = doc.splitTextToSize(data.remarks.trim() || "None reported", 182);
+  for (const line of remarkLines) {
+    if (remarksY > 275) {
+      doc.addPage();
+      remarksY = 30;
+      drawRemarksHeading(true);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(...COLORS.dark);
+    }
+    doc.text(line, 14, remarksY);
+    remarksY += 4.5;
+  }
 
+  let signatureY = remarksY + 12;
+  if (signatureY > 276) {
+    doc.addPage();
+    signatureY = 40;
+  }
   doc.setDrawColor(...COLORS.dark);
   doc.setLineWidth(0.4);
-  doc.line(20, 265, 85, 265);
+  doc.line(20, signatureY, 85, signatureY);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text(`${data.departmentName} Signature`, 20, 271);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...COLORS.gray);
-  doc.text("KIJANAHERI MEDICAL CENTER — Internal Report", 14, 290);
-  doc.text("Page 1 of 1", 196, 290, { align: "right" });
+  doc.text(`${data.departmentName} Signature`, 20, signatureY + 6);
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...COLORS.gray);
+    doc.text("KIJANAHERI MEDICAL CENTER — Internal Report", 14, 290);
+    doc.text(`Page ${page} of ${pageCount}`, 196, 290, { align: "right" });
+  }
   return doc.output("blob");
 }
