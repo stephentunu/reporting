@@ -26,6 +26,7 @@ export type Database = {
           staff_id: string
           total_patients: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           first_ancs?: number
@@ -59,6 +60,7 @@ export type Database = {
           id: string
           portal: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_name?: string | null
@@ -92,6 +94,7 @@ export type Database = {
           staff_id: string
           total_collected: number
         }
+        ComputedFields: never
         Insert: {
           ambulance_till?: number
           created_at?: string
@@ -127,26 +130,27 @@ export type Database = {
           created_at: string
           id: string
           inpatient_claimed_total: number
-          inpatient_claims: Json
+          inpatient_claims: NonNullable<Json>
           inpatient_pending_total: number
           officer_id: string
           officer_name: string
           outpatient_claimed_total: number
-          outpatient_claims: Json
+          outpatient_claims: NonNullable<Json>
           outpatient_pending_total: number
           remarks: string | null
           report_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           inpatient_claimed_total?: number
-          inpatient_claims: Json
+          inpatient_claims: NonNullable<Json>
           inpatient_pending_total?: number
           officer_id: string
           officer_name: string
           outpatient_claimed_total?: number
-          outpatient_claims: Json
+          outpatient_claims: NonNullable<Json>
           outpatient_pending_total?: number
           remarks?: string | null
           report_date: string
@@ -155,12 +159,12 @@ export type Database = {
           created_at?: string
           id?: string
           inpatient_claimed_total?: number
-          inpatient_claims?: Json
+          inpatient_claims?: NonNullable<Json>
           inpatient_pending_total?: number
           officer_id?: string
           officer_name?: string
           outpatient_claimed_total?: number
-          outpatient_claims?: Json
+          outpatient_claims?: NonNullable<Json>
           outpatient_pending_total?: number
           remarks?: string | null
           report_date?: string
@@ -171,17 +175,18 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          payment_counts: Json
+          payment_counts: NonNullable<Json>
           remarks: string | null
           report_date: string
           reporter_name: string
           staff_id: string
           total_patients: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          payment_counts?: Json
+          payment_counts?: NonNullable<Json>
           remarks?: string | null
           report_date: string
           reporter_name: string
@@ -191,7 +196,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          payment_counts?: Json
+          payment_counts?: NonNullable<Json>
           remarks?: string | null
           report_date?: string
           reporter_name?: string
@@ -202,11 +207,11 @@ export type Database = {
       }
       reception_reports: {
         Row: {
-          admissions: Json
+          admissions: NonNullable<Json>
           admissions_total: number
           created_at: string
           id: string
-          outpatients: Json
+          outpatients: NonNullable<Json>
           outpatients_total: number
           receptionist_name: string
           remarks: string | null
@@ -216,12 +221,13 @@ export type Database = {
           unworked_admissions_total: number
           unworked_outpatients_total: number
         }
+        ComputedFields: never
         Insert: {
-          admissions: Json
+          admissions: NonNullable<Json>
           admissions_total?: number
           created_at?: string
           id?: string
-          outpatients: Json
+          outpatients: NonNullable<Json>
           outpatients_total?: number
           receptionist_name: string
           remarks?: string | null
@@ -232,11 +238,11 @@ export type Database = {
           unworked_outpatients_total?: number
         }
         Update: {
-          admissions?: Json
+          admissions?: NonNullable<Json>
           admissions_total?: number
           created_at?: string
           id?: string
-          outpatients?: Json
+          outpatients?: NonNullable<Json>
           outpatients_total?: number
           receptionist_name?: string
           remarks?: string | null
