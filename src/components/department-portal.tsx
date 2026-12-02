@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { buildDepartmentReportPdf } from "@/lib/department-report-pdf";
 import {
   CASHIER_COLLECTION_MODES,
+  ANC_INSURANCE_MODES,
   DEPARTMENT_DETAILS,
   MCH_PAYMENT_MODES,
   parseMoney,
@@ -43,20 +44,25 @@ const DEPARTMENT_ACCENT: Record<DepartmentRole, "orange" | "blue"> = {
   cashier: "orange",
 };
 
-const COLLECTION_LABELS = Object.fromEntries(CASHIER_COLLECTION_MODES.map(({ key, label }) => [key, label]));
-
 function metricRows(department: DepartmentRole, metrics: Record<string, number>): [string, string][] {
   if (department === "anc") {
     return [
       ["Total number of ANC patients", String(metrics["total_patients"] ?? 0)],
       ["First ANCs", String(metrics["first_ancs"] ?? 0)],
       ["Revisits", String(metrics["revisits"] ?? 0)],
+      ...ANC_INSURANCE_MODES.map((mode) => [mode, String(metrics[mode] ?? 0)] as [string, string]),
+      ["MPESA collected", `KSh ${formatCurrency(metrics["mpesa_amount"] ?? 0)}`],
+      ["CASH collected", `KSh ${formatCurrency(metrics["cash_amount"] ?? 0)}`],
+      ["Total collection", `KSh ${formatCurrency(metrics["total_collection"] ?? 0)}`],
     ];
   }
   if (department === "mch") {
     return [
       ["Total number of patients seen", String(metrics["total_patients"] ?? 0)],
       ...MCH_PAYMENT_MODES.map((mode) => [mode, String(metrics[mode] ?? 0)] as [string, string]),
+      ["MPESA collected", `KSh ${formatCurrency(metrics["mpesa_amount"] ?? 0)}`],
+      ["CASH collected", `KSh ${formatCurrency(metrics["cash_amount"] ?? 0)}`],
+      ["Total collection", `KSh ${formatCurrency(metrics["total_collection"] ?? 0)}`],
     ];
   }
   return [
@@ -197,12 +203,16 @@ function DepartmentEntry({
   const [remarks, setRemarks] = useState("");
   const [firstAncs, setFirstAncs] = useState(0);
   const [revisits, setRevisits] = useState(0);
+  const [insuranceCounts, setInsuranceCounts] = useState<Record<string, number>>(() => Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, 0])));
   const [paymentCounts, setPaymentCounts] = useState<Record<string, number>>(() => Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, 0])));
   const [collectionAmounts, setCollectionAmounts] = useState<Record<string, number>>(() => Object.fromEntries(CASHIER_COLLECTION_MODES.map(({ key }) => [key, 0])));
+  const [departmentCollections, setDepartmentCollections] = useState({ mpesa: 0, cash: 0 });
   const [pendingCharges, setPendingCharges] = useState(0);
   const [generating, setGenerating] = useState(false);
 
   const patientTotal = department === "anc" ? totalPatients([firstAncs, revisits]) : totalPatients(Object.values(paymentCounts));
+  const insuranceTotal = totalPatients(Object.values(insuranceCounts));
+  const departmentCollectionTotal = totalMoney([departmentCollections.mpesa, departmentCollections.cash]);
   const cashTotal = totalMoney(Object.values(collectionAmounts));
 
   const submit = async () => {
@@ -217,8 +227,18 @@ function DepartmentEntry({
         reporterName: reporterName.trim(),
         staffId: staffId.trim(),
         remarks: remarks.trim(),
-        ...(department === "anc" ? { firstAncs, revisits } : {}),
-        ...(department === "mch" ? { paymentCounts } : {}),
+        ...(department === "anc" ? {
+          firstAncs,
+          revisits,
+          insuranceCounts,
+          mpesaAmount: departmentCollections.mpesa,
+          cashAmount: departmentCollections.cash,
+        } : {}),
+        ...(department === "mch" ? {
+          paymentCounts,
+          mpesaAmount: departmentCollections.mpesa,
+          cashAmount: departmentCollections.cash,
+        } : {}),
         ...(department === "cashier" ? { collectionAmounts, pendingCharges } : {}),
       });
       await logAuditEvent({
@@ -254,14 +274,45 @@ function DepartmentEntry({
       <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold">{DEPARTMENT_DETAILS[department].label} Report</h3></div>
         <div className="space-y-4 p-4">
-          {department === "anc" && <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <NumberField label="First ANCs" value={firstAncs} onChange={setFirstAncs} />
-            <NumberField label="Revisits" value={revisits} onChange={setRevisits} />
-            <div className="flex flex-col justify-center rounded-md bg-muted p-3"><span className="text-xs font-semibold uppercase text-muted-foreground">Total number of ANC patients</span><span className="mt-1 text-2xl font-bold tabular-nums">{patientTotal}</span></div>
+          {department === "anc" && <div className="space-y-5">
+            <section className="space-y-3">
+              <h4 className="text-sm font-semibold">ANC visit counts</h4>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <NumberField label="First ANCs" value={firstAncs} onChange={setFirstAncs} />
+                <NumberField label="Revisits" value={revisits} onChange={setRevisits} />
+                <div className="flex flex-col justify-center bg-muted p-3"><span className="text-xs font-semibold uppercase text-muted-foreground">Total number of ANC patients</span><span className="mt-1 text-2xl font-bold tabular-nums">{patientTotal}</span></div>
+              </div>
+            </section>
+            <section className="space-y-3 border-t border-border pt-4">
+              <h4 className="text-sm font-semibold">Insurance type counts</h4>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {ANC_INSURANCE_MODES.map((mode) => <NumberField key={mode} label={mode} value={insuranceCounts[mode] ?? 0} onChange={(value) => setInsuranceCounts((counts) => ({ ...counts, [mode]: value }))} />)}
+              </div>
+              <p className="text-right text-sm font-semibold">Insurance category total: <span className="tabular-nums">{insuranceTotal}</span></p>
+            </section>
+            <section className="space-y-3 border-t border-border pt-4">
+              <h4 className="text-sm font-semibold">Collections</h4>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <MoneyField label="MPESA collected" value={departmentCollections.mpesa} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, mpesa: value }))} />
+                <MoneyField label="CASH collected" value={departmentCollections.cash} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, cash: value }))} />
+                <div className="flex flex-col justify-center bg-muted p-3"><span className="text-xs font-semibold uppercase text-muted-foreground">Total collection</span><span className="mt-1 text-lg font-bold tabular-nums">KSh {formatCurrency(departmentCollectionTotal)}</span></div>
+              </div>
+            </section>
           </div>}
-          {department === "mch" && <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{MCH_PAYMENT_MODES.map((mode) => <NumberField key={mode} label={mode} value={paymentCounts[mode] ?? 0} onChange={(value) => setPaymentCounts((counts) => ({ ...counts, [mode]: value }))} />)}</div>
-            <p className="text-right text-sm font-bold">Total number of patients seen: <span className="tabular-nums">{patientTotal}</span></p>
+          {department === "mch" && <div className="space-y-4">
+            <section className="space-y-3">
+              <h4 className="text-sm font-semibold">Patient count by payment mode</h4>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{MCH_PAYMENT_MODES.map((mode) => <NumberField key={mode} label={mode} value={paymentCounts[mode] ?? 0} onChange={(value) => setPaymentCounts((counts) => ({ ...counts, [mode]: value }))} />)}</div>
+              <p className="text-right text-sm font-bold">Total number of patients seen: <span className="tabular-nums">{patientTotal}</span></p>
+            </section>
+            <section className="space-y-3 border-t border-border pt-4">
+              <h4 className="text-sm font-semibold">Collections</h4>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <MoneyField label="MPESA collected" value={departmentCollections.mpesa} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, mpesa: value }))} />
+                <MoneyField label="CASH collected" value={departmentCollections.cash} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, cash: value }))} />
+                <div className="flex flex-col justify-center bg-muted p-3"><span className="text-xs font-semibold uppercase text-muted-foreground">Total collection</span><span className="mt-1 text-lg font-bold tabular-nums">KSh {formatCurrency(departmentCollectionTotal)}</span></div>
+              </div>
+            </section>
           </div>}
           {department === "cashier" && <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{CASHIER_COLLECTION_MODES.map(({ key, label }) => <MoneyField key={key} label={label} value={collectionAmounts[key] ?? 0} onChange={(value) => setCollectionAmounts((amounts) => ({ ...amounts, [key]: value }))} />)}</div>

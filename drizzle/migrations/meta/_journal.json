@@ -29,6 +29,13 @@
       "when": 1794583502630,
       "tag": "0003_reception_signature_data",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796232101646,
+      "tag": "0004_anc_mch_collections_and_claims_activity",
+      "breakpoints": true
     }
   ]
 }

@@ -4,13 +4,17 @@ import {
   type ClaimsRow,
   type CountRow,
   grandTotal,
+  normalizeInpatientActivity,
   unworkedTotal,
   claimsColumnTotals,
+  type InpatientActivity,
 } from "@/lib/portal-logic";
 import {
   CASHIER_COLLECTION_MODES,
+  ANC_INSURANCE_MODES,
   MCH_PAYMENT_MODES,
   totalMoney,
+  totalPatients,
   type DepartmentRole,
 } from "@/lib/department-logic";
 
@@ -43,6 +47,7 @@ export interface ClaimsReportRecord {
   outpatient_pending_total: number;
   inpatient_claimed_total: number;
   inpatient_pending_total: number;
+  inpatient_activity: InpatientActivity;
   remarks: string | null;
   created_at: string;
 }
@@ -83,6 +88,7 @@ export interface ClaimsReportInput {
   officerId: string;
   outpatient: ClaimsRow[];
   inpatient: ClaimsRow[];
+  inpatientActivity: InpatientActivity;
   remarks?: string;
 }
 
@@ -93,7 +99,10 @@ export interface DepartmentReportInput {
   remarks: string;
   firstAncs?: number;
   revisits?: number;
+  insuranceCounts?: Record<string, number>;
   paymentCounts?: Record<string, number>;
+  mpesaAmount?: number;
+  cashAmount?: number;
   collectionAmounts?: Record<string, number>;
   pendingCharges?: number;
 }
@@ -145,12 +154,16 @@ export async function insertClaimsReport(input: ClaimsReportInput): Promise<Clai
       outpatient_pending_total: out.pending,
       inpatient_claimed_total: inp.claimed,
       inpatient_pending_total: inp.pending,
+      inpatient_activity: input.inpatientActivity as unknown as Json,
       remarks: input.remarks ?? null,
     })
     .select()
     .single();
   if (error) throw new Error(error.message);
-  return data as unknown as ClaimsReportRecord;
+  return {
+    ...(data as unknown as ClaimsReportRecord),
+    inpatient_activity: normalizeInpatientActivity(data.inpatient_activity),
+  };
 }
 
 export async function insertDepartmentReport(
@@ -167,9 +180,22 @@ export async function insertDepartmentReport(
   if (department === "anc") {
     const firstAncs = input.firstAncs ?? 0;
     const revisits = input.revisits ?? 0;
+    const insuranceCounts = input.insuranceCounts ?? {};
+    const mpesaAmount = input.mpesaAmount ?? 0;
+    const cashAmount = input.cashAmount ?? 0;
+    const totalCollection = totalMoney([mpesaAmount, cashAmount]);
     const { data, error } = await supabase
       .from("anc_reports")
-      .insert({ ...shared, first_ancs: firstAncs, revisits, total_patients: firstAncs + revisits })
+      .insert({
+        ...shared,
+        first_ancs: firstAncs,
+        revisits,
+        total_patients: totalPatients([firstAncs, revisits]),
+        insurance_counts: insuranceCounts as unknown as Json,
+        mpesa_amount: mpesaAmount,
+        cash_amount: cashAmount,
+        total_collection: totalCollection,
+      })
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -179,7 +205,15 @@ export async function insertDepartmentReport(
       report_date: data.report_date,
       reporter_name: data.reporter_name,
       staff_id: data.staff_id,
-      metrics: { total_patients: data.total_patients, first_ancs: data.first_ancs, revisits: data.revisits },
+      metrics: {
+        total_patients: data.total_patients,
+        first_ancs: data.first_ancs,
+        revisits: data.revisits,
+        ...Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, insuranceCounts[mode] ?? 0])),
+        mpesa_amount: data.mpesa_amount,
+        cash_amount: data.cash_amount,
+        total_collection: data.total_collection,
+      },
       remarks: data.remarks,
       created_at: data.created_at,
     };
@@ -187,10 +221,19 @@ export async function insertDepartmentReport(
 
   if (department === "mch") {
     const paymentCounts = input.paymentCounts ?? {};
-    const total = MCH_PAYMENT_MODES.reduce((sum, mode) => sum + (paymentCounts[mode] ?? 0), 0);
+    const total = totalPatients(MCH_PAYMENT_MODES.map((mode) => paymentCounts[mode] ?? 0));
+    const mpesaAmount = input.mpesaAmount ?? 0;
+    const cashAmount = input.cashAmount ?? 0;
     const { data, error } = await supabase
       .from("mch_reports")
-      .insert({ ...shared, payment_counts: paymentCounts as unknown as Json, total_patients: total })
+      .insert({
+        ...shared,
+        payment_counts: paymentCounts as unknown as Json,
+        total_patients: total,
+        mpesa_amount: mpesaAmount,
+        cash_amount: cashAmount,
+        total_collection: totalMoney([mpesaAmount, cashAmount]),
+      })
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -206,6 +249,9 @@ export async function insertDepartmentReport(
       metrics: {
         total_patients: data.total_patients,
       ...Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, Number(savedCounts[mode]) || 0])),
+        mpesa_amount: data.mpesa_amount,
+        cash_amount: data.cash_amount,
+        total_collection: data.total_collection,
       },
       remarks: data.remarks,
       created_at: data.created_at,
@@ -256,7 +302,15 @@ export async function listDepartmentReports(department: DepartmentRole): Promise
       report_date: row.report_date,
       reporter_name: row.reporter_name,
       staff_id: row.staff_id,
-      metrics: { total_patients: row.total_patients, first_ancs: row.first_ancs, revisits: row.revisits },
+      metrics: {
+        total_patients: row.total_patients,
+        first_ancs: row.first_ancs,
+        revisits: row.revisits,
+        ...Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, Number((row.insurance_counts as Record<string, Json> | null)?.[mode]) || 0])),
+        mpesa_amount: row.mpesa_amount,
+        cash_amount: row.cash_amount,
+        total_collection: row.total_collection,
+      },
       remarks: row.remarks,
       created_at: row.created_at,
     }));
@@ -277,6 +331,9 @@ export async function listDepartmentReports(department: DepartmentRole): Promise
         metrics: {
           total_patients: row.total_patients,
           ...Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, Number(paymentCounts[mode]) || 0])),
+          mpesa_amount: row.mpesa_amount,
+          cash_amount: row.cash_amount,
+          total_collection: row.total_collection,
         },
         remarks: row.remarks,
         created_at: row.created_at,

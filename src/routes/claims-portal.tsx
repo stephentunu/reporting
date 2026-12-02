@@ -34,7 +34,10 @@ import {
 import {
   INSURANCE_OPTIONS,
   claimsColumnTotals,
+  createEmptyInpatientActivity,
   getSession,
+  INPATIENT_ACTIVITY_FIELDS,
+  normalizeInpatientActivity,
   parseCount,
   todayIso,
   PERIOD_OPTIONS,
@@ -42,6 +45,7 @@ import {
   periodRange,
   withinPeriod,
   type ClaimsRow,
+  type InpatientActivity,
   type ReportPeriod,
 } from "@/lib/portal-logic";
 import {
@@ -242,6 +246,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   const [officerId, setOfficerId] = useState("");
   const [submissionDate, setSubmissionDate] = useState(todayIso());
   const [remarks, setRemarks] = useState("");
+  const [inpatientActivity, setInpatientActivity] = useState<InpatientActivity>(() => createEmptyInpatientActivity());
   const [generating, setGenerating] = useState(false);
   const [previewData, setPreviewData] = useState<ReportPreview | null>(null);
 
@@ -365,6 +370,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         officerId: officerId.trim(),
         outpatient,
         inpatient,
+        inpatientActivity,
         remarks: remarks.trim(),
       });
       await logAuditEvent({
@@ -383,6 +389,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
         officerId: record.officer_id,
         outpatient,
         inpatient,
+        inpatientActivity,
         remarks: record.remarks ?? "",
         generatedAtLabel: formatTimestamp(new Date().toISOString()),
       });
@@ -408,6 +415,32 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
 
       {claimsTable("1. Outpatient Claims", "Claims claimed per day and pending portal balance.", outpatient, setOutpatient, outTotals)}
       {claimsTable("2. Inpatient Claims", "Claims claimed per day and pending portal balance.", inpatient, setInpatient, inTotals)}
+
+      <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <h3 className="text-sm font-semibold">3. Inpatient Workflow &amp; Discharges</h3>
+          <p className="text-xs text-muted-foreground">Record the day’s inpatient processing and discharge counts.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+          {INPATIENT_ACTIVITY_FIELDS.map(({ key, label }) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`inpatient-activity-${key}`}>{label}</Label>
+              <Input
+                id={`inpatient-activity-${key}`}
+                type="number"
+                min={0}
+                step={1}
+                value={inpatientActivity[key]}
+                onChange={(event) => setInpatientActivity((current) => ({
+                  ...current,
+                  [key]: parseCount(event.target.value),
+                }))}
+                className="text-right tabular-nums"
+              />
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="border-b border-border px-4 py-3">
@@ -459,6 +492,7 @@ function recordToPdfData(r: ClaimsReportRecord): ClaimsReportData {
     officerId: r.officer_id,
     outpatient: (r.outpatient_claims ?? []) as ClaimsRow[],
     inpatient: (r.inpatient_claims ?? []) as ClaimsRow[],
+    inpatientActivity: normalizeInpatientActivity(r.inpatient_activity),
     remarks: r.remarks ?? "",
     generatedAtLabel: formatTimestamp(r.created_at),
   };
@@ -502,6 +536,7 @@ function HistoryView({
           outpatientPendingTotal: r.outpatient_pending_total,
           inpatientClaimedTotal: r.inpatient_claimed_total,
           inpatientPendingTotal: r.inpatient_pending_total,
+          inpatientActivity: normalizeInpatientActivity(r.inpatient_activity),
           remarks: r.remarks ?? "None reported",
         })),
         generatedAtLabel: formatTimestamp(new Date().toISOString()),

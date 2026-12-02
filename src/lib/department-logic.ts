@@ -7,6 +7,7 @@ export const DEPARTMENT_DETAILS: Record<DepartmentRole, { label: string; portalN
 };
 
 export const MCH_PAYMENT_MODES = ["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE"] as const;
+export const ANC_INSURANCE_MODES = MCH_PAYMENT_MODES;
 export type MchPaymentMode = (typeof MCH_PAYMENT_MODES)[number];
 
 export const CASHIER_COLLECTION_MODES = [

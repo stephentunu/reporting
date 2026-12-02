@@ -1,7 +1,17 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import logoUrl from "@/assets/kijanaheri-logo.png";
-import { type ClaimsRow, type CountRow, grandTotal, unworkedTotal, claimsColumnTotals } from "@/lib/portal-logic";
+import {
+  type ClaimsRow,
+  type CountRow,
+  type InpatientActivity,
+  INPATIENT_ACTIVITY_FIELDS,
+  grandTotal,
+  unworkedTotal,
+  claimsColumnTotals,
+  createEmptyInpatientActivity,
+  sumInpatientActivity,
+} from "@/lib/portal-logic";
 
 // Pixel-consistent corporate PDF exports for KIJANAHERI REPORTS.
 
@@ -30,6 +40,7 @@ export interface ClaimsReportData {
   officerId: string;
   outpatient: ClaimsRow[];
   inpatient: ClaimsRow[];
+  inpatientActivity: InpatientActivity;
   remarks?: string;
   generatedAtLabel: string;
 }
@@ -317,6 +328,19 @@ export async function buildClaimsReportPdf(data: ClaimsReportData): Promise<Blob
   y = drawSectionTitle(doc, y + 2, "2. INPATIENT CLAIMS");
   y = drawClaimsTable(doc, { accent: BLUE, startY: y, rows: data.inpatient });
 
+  y = drawSectionTitle(doc, y + 2, "3. INPATIENT WORKFLOW & DISCHARGES");
+  autoTable(doc, {
+    startY: y,
+    head: [["Workflow item", "Count"]],
+    body: INPATIENT_ACTIVITY_FIELDS.map(({ key, label }) => [label, String(data.inpatientActivity[key] ?? 0)]),
+    theme: "grid",
+    headStyles: { fillColor: BLUE, textColor: [255, 255, 255], fontSize: 9 },
+    styles: { fontSize: 9, cellPadding: 2, textColor: DARK },
+    columnStyles: { 1: { halign: "right", cellWidth: 40 } },
+    margin: { left: 14, right: 14 },
+  });
+  y = lastTableY(doc, y) + 8;
+
   const out = claimsColumnTotals(data.outpatient);
   const inp = claimsColumnTotals(data.inpatient);
   y = drawSummaryTable(doc, y + 2, BLUE, [
@@ -442,6 +466,7 @@ export interface ClaimsPeriodRow {
   outpatientPendingTotal: number;
   inpatientClaimedTotal: number;
   inpatientPendingTotal: number;
+  inpatientActivity: InpatientActivity;
   remarks: string;
 }
 
@@ -509,6 +534,20 @@ export async function buildClaimsPeriodPdf(data: ClaimsPeriodReportData): Promis
     margin: { left: 14, right: 14 },
   });
   y = lastTableY(doc, y) + 10;
+
+  const activityTotals = sumInpatientActivity(data.reports.map((report) => report.inpatientActivity));
+  y = drawSectionTitle(doc, y + 2, "INPATIENT WORKFLOW & DISCHARGE TOTALS");
+  autoTable(doc, {
+    startY: y,
+    head: [["Workflow item", "Count"]],
+    body: INPATIENT_ACTIVITY_FIELDS.map(({ key, label }) => [label, String(activityTotals[key])]),
+    theme: "grid",
+    headStyles: { fillColor: BLUE, textColor: [255, 255, 255], fontSize: 8 },
+    styles: { fontSize: 8, cellPadding: 1.5, textColor: DARK },
+    columnStyles: { 1: { halign: "right", cellWidth: 35 } },
+    margin: { left: 14, right: width - 14 - 130 },
+  });
+  y = lastTableY(doc, y) + 8;
 
   y = drawSectionTitle(doc, y + 2, "PERIOD SUMMARY");
   const summaryEnd = drawSummaryTableWide(doc, y, BLUE, width, [

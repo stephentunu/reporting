@@ -16,37 +16,49 @@ export type Database = {
     Tables: {
       anc_reports: {
         Row: {
+          cash_amount: number
           created_at: string
           first_ancs: number
           id: string
+          insurance_counts: NonNullable<Json>
+          mpesa_amount: number
           remarks: string | null
           report_date: string
           reporter_name: string
           revisits: number
           staff_id: string
+          total_collection: number
           total_patients: number
         }
         ComputedFields: never
         Insert: {
+          cash_amount?: number
           created_at?: string
           first_ancs?: number
           id?: string
+          insurance_counts?: NonNullable<Json>
+          mpesa_amount?: number
           remarks?: string | null
           report_date: string
           reporter_name: string
           revisits?: number
           staff_id: string
+          total_collection?: number
           total_patients?: number
         }
         Update: {
+          cash_amount?: number
           created_at?: string
           first_ancs?: number
           id?: string
+          insurance_counts?: NonNullable<Json>
+          mpesa_amount?: number
           remarks?: string | null
           report_date?: string
           reporter_name?: string
           revisits?: number
           staff_id?: string
+          total_collection?: number
           total_patients?: number
         }
         Relationships: []
@@ -129,6 +141,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          inpatient_activity: NonNullable<Json>
           inpatient_claimed_total: number
           inpatient_claims: NonNullable<Json>
           inpatient_pending_total: number
@@ -144,6 +157,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          inpatient_activity?: NonNullable<Json>
           inpatient_claimed_total?: number
           inpatient_claims: NonNullable<Json>
           inpatient_pending_total?: number
@@ -158,6 +172,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          inpatient_activity?: NonNullable<Json>
           inpatient_claimed_total?: number
           inpatient_claims?: NonNullable<Json>
           inpatient_pending_total?: number
@@ -173,34 +188,43 @@ export type Database = {
       }
       mch_reports: {
         Row: {
+          cash_amount: number
           created_at: string
           id: string
+          mpesa_amount: number
           payment_counts: NonNullable<Json>
           remarks: string | null
           report_date: string
           reporter_name: string
           staff_id: string
+          total_collection: number
           total_patients: number
         }
         ComputedFields: never
         Insert: {
+          cash_amount?: number
           created_at?: string
           id?: string
+          mpesa_amount?: number
           payment_counts?: NonNullable<Json>
           remarks?: string | null
           report_date: string
           reporter_name: string
           staff_id: string
+          total_collection?: number
           total_patients?: number
         }
         Update: {
+          cash_amount?: number
           created_at?: string
           id?: string
+          mpesa_amount?: number
           payment_counts?: NonNullable<Json>
           remarks?: string | null
           report_date?: string
           reporter_name?: string
           staff_id?: string
+          total_collection?: number
           total_patients?: number
         }
         Relationships: []

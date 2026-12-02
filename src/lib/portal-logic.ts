@@ -152,6 +152,53 @@ export interface ClaimsRow {
   pending: number;
 }
 
+export const INPATIENT_ACTIVITY_FIELDS = [
+  { key: "pre_oaths", label: "Pre-oaths" },
+  { key: "done_claims", label: "Done claims" },
+  { key: "maternity_awaiting_claiming", label: "Maternity patients awaiting claiming" },
+  { key: "medical_discharges", label: "Medical discharges" },
+  { key: "maternity_cash_discharges", label: "Maternity CASH discharges" },
+  { key: "maternity_sha_discharges", label: "Maternity SHA discharges" },
+  { key: "post_surgical_discharges", label: "Post-surgical discharges" },
+  { key: "rejected_claims", label: "Rejected claims" },
+  { key: "sent_back_claims", label: "Sent-back claims" },
+] as const;
+
+export type InpatientActivityKey = (typeof INPATIENT_ACTIVITY_FIELDS)[number]["key"];
+export type InpatientActivity = Record<InpatientActivityKey, number>;
+
+export function createEmptyInpatientActivity(): InpatientActivity {
+  return {
+    pre_oaths: 0,
+    done_claims: 0,
+    maternity_awaiting_claiming: 0,
+    medical_discharges: 0,
+    maternity_cash_discharges: 0,
+    maternity_sha_discharges: 0,
+    post_surgical_discharges: 0,
+    rejected_claims: 0,
+    sent_back_claims: 0,
+  };
+}
+
+export function normalizeInpatientActivity(value: unknown): InpatientActivity {
+  const activity = createEmptyInpatientActivity();
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return activity;
+  for (const { key } of INPATIENT_ACTIVITY_FIELDS) {
+    const count = (value as Record<string, unknown>)[key];
+    activity[key] = typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
+  }
+  return activity;
+}
+
+export function sumInpatientActivity(rows: InpatientActivity[]): InpatientActivity {
+  const totals = createEmptyInpatientActivity();
+  for (const { key } of INPATIENT_ACTIVITY_FIELDS) {
+    totals[key] = rows.reduce((sum, row) => sum + row[key], 0);
+  }
+  return totals;
+}
+
 export const INSURANCE_OPTIONS = [
   "SHA MWALIMU",
   "SHA CIVIL SERVANT",
