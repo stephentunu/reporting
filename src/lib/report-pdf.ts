@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import logoUrl from "@/assets/kijanaheri-logo.png";
+import logoDataUrl from "@/assets/kijanaheri-logo.png?inline";
 import {
   type ClaimsRow,
   type CountRow,
@@ -9,7 +9,6 @@ import {
   grandTotal,
   unworkedTotal,
   claimsColumnTotals,
-  createEmptyInpatientActivity,
   sumInpatientActivity,
 } from "@/lib/portal-logic";
 
@@ -45,25 +44,6 @@ export interface ClaimsReportData {
   generatedAtLabel: string;
 }
 
-let cachedLogo: string | null | undefined;
-
-async function getLogoDataUrl(): Promise<string | null> {
-  if (cachedLogo !== undefined) return cachedLogo;
-  try {
-    const response = await fetch(logoUrl);
-    const blob = await response.blob();
-    cachedLogo = await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    cachedLogo = null;
-  }
-  return cachedLogo;
-}
-
 interface ReportHeaderOptions {
   accent: [number, number, number];
   title: string;
@@ -71,10 +51,7 @@ interface ReportHeaderOptions {
 }
 
 async function drawReportHeader(doc: jsPDF, opts: ReportHeaderOptions): Promise<number> {
-  const logo = await getLogoDataUrl();
-  if (logo) {
-    doc.addImage(logo, "PNG", 14, 12, 20, 20);
-  }
+  doc.addImage(logoDataUrl, "PNG", 14, 12, 20, 20);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
   doc.setTextColor(...ORANGE);
@@ -570,10 +547,7 @@ interface WideHeaderOptions extends ReportHeaderOptions {
 }
 
 async function drawReportHeaderWide(doc: jsPDF, opts: WideHeaderOptions): Promise<number> {
-  const logo = await getLogoDataUrl();
-  if (logo) {
-    doc.addImage(logo, "PNG", 14, 12, 20, 20);
-  }
+  doc.addImage(logoDataUrl, "PNG", 14, 12, 20, 20);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
   doc.setTextColor(...ORANGE);

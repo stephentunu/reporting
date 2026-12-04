@@ -153,9 +153,7 @@ export interface ClaimsRow {
 }
 
 export const INPATIENT_ACTIVITY_FIELDS = [
-  { key: "pre_oaths", label: "Pre-oaths" },
-  { key: "done_claims", label: "Done claims" },
-  { key: "maternity_awaiting_claiming", label: "Maternity patients awaiting claiming" },
+  { key: "pre_auth_done", label: "Pre-auth done" },
   { key: "medical_discharges", label: "Medical discharges" },
   { key: "maternity_cash_discharges", label: "Maternity CASH discharges" },
   { key: "maternity_sha_discharges", label: "Maternity SHA discharges" },
@@ -169,9 +167,7 @@ export type InpatientActivity = Record<InpatientActivityKey, number>;
 
 export function createEmptyInpatientActivity(): InpatientActivity {
   return {
-    pre_oaths: 0,
-    done_claims: 0,
-    maternity_awaiting_claiming: 0,
+    pre_auth_done: 0,
     medical_discharges: 0,
     maternity_cash_discharges: 0,
     maternity_sha_discharges: 0,
@@ -184,8 +180,9 @@ export function createEmptyInpatientActivity(): InpatientActivity {
 export function normalizeInpatientActivity(value: unknown): InpatientActivity {
   const activity = createEmptyInpatientActivity();
   if (value === null || typeof value !== "object" || Array.isArray(value)) return activity;
+  const saved = value as Record<string, unknown>;
   for (const { key } of INPATIENT_ACTIVITY_FIELDS) {
-    const count = (value as Record<string, unknown>)[key];
+    const count = key === "pre_auth_done" ? saved[key] ?? saved["pre_oaths"] : saved[key];
     activity[key] = typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
   }
   return activity;

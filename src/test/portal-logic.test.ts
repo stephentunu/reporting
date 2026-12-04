@@ -5,13 +5,18 @@ import {
   OUTPATIENT_CATEGORIES,
   authenticate,
   claimsColumnTotals,
+  createEmptyInpatientActivity,
   grandTotal,
+  INPATIENT_ACTIVITY_FIELDS,
+  normalizeInpatientActivity,
   parseCount,
   periodRange,
   unworkedTotal,
   withinPeriod,
+  sumInpatientActivity,
 } from "@/lib/portal-logic";
 import {
+  ANC_INSURANCE_MODES,
   CASHIER_COLLECTION_MODES,
   MCH_PAYMENT_MODES,
   parseMoney,
@@ -126,6 +131,41 @@ describe("Department report totals", () => {
   it("includes all seven requested MCH payment modes", () => {
     expect(MCH_PAYMENT_MODES).toEqual(["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE"]);
     expect(totalPatients([2, 3, 5, 7, 11, 13, 17])).toBe(58);
+  });
+
+  it("uses ANC insurance categories matching MCH and totals MPESA with CASH", () => {
+    expect(ANC_INSURANCE_MODES).toEqual(MCH_PAYMENT_MODES);
+    expect(totalMoney([1450.25, 300.75])).toBe(1751);
+  });
+
+  it("keeps claims inpatient fields distinct and uses the corrected pre-auth label", () => {
+    expect(INPATIENT_ACTIVITY_FIELDS.map(({ key, label }) => [key, label])).toEqual([
+      ["pre_auth_done", "Pre-auth done"],
+      ["medical_discharges", "Medical discharges"],
+      ["maternity_cash_discharges", "Maternity CASH discharges"],
+      ["maternity_sha_discharges", "Maternity SHA discharges"],
+      ["post_surgical_discharges", "Post-surgical discharges"],
+      ["rejected_claims", "Rejected claims"],
+      ["sent_back_claims", "Sent-back claims"],
+    ]);
+  });
+
+  it("preserves saved pre-oath counts while using the new Pre-auth done field", () => {
+    expect(normalizeInpatientActivity({ pre_oaths: 4, done_claims: 9, maternity_awaiting_claiming: 12 }).pre_auth_done).toBe(4);
+  });
+
+  it("adds inpatient workflow counts across claims in a reporting period", () => {
+    const first = createEmptyInpatientActivity();
+    first.pre_auth_done = 4;
+    first.medical_discharges = 2;
+    const second = createEmptyInpatientActivity();
+    second.pre_auth_done = 3;
+    second.sent_back_claims = 5;
+    expect(sumInpatientActivity([first, second])).toMatchObject({
+      pre_auth_done: 7,
+      medical_discharges: 2,
+      sent_back_claims: 5,
+    });
   });
 
   it("includes each requested cashier collection channel and calculates its currency total", () => {

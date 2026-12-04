@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import logoUrl from "@/assets/kijanaheri-logo.png";
+import logoDataUrl from "@/assets/kijanaheri-logo.png?inline";
 import type { DepartmentRole } from "@/lib/department-logic";
 
 export interface DepartmentPdfData {
@@ -22,30 +22,10 @@ const COLORS = {
   light: [241, 245, 249] as [number, number, number],
 };
 
-let cachedLogo: string | null | undefined;
-
-async function getLogoDataUrl(): Promise<string | null> {
-  if (cachedLogo !== undefined) return cachedLogo;
-  try {
-    const response = await fetch(logoUrl);
-    const blob = await response.blob();
-    cachedLogo = await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    cachedLogo = null;
-  }
-  return cachedLogo;
-}
-
 export async function buildDepartmentReportPdf(data: DepartmentPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const accent = data.department === "cashier" ? COLORS.orange : COLORS.blue;
-  const logo = await getLogoDataUrl();
-  if (logo) doc.addImage(logo, "PNG", 14, 12, 20, 20);
+  doc.addImage(logoDataUrl, "PNG", 14, 12, 20, 20);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
