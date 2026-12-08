@@ -10,6 +10,15 @@ export const MCH_PAYMENT_MODES = ["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "C
 export const ANC_INSURANCE_MODES = MCH_PAYMENT_MODES;
 export type MchPaymentMode = (typeof MCH_PAYMENT_MODES)[number];
 
+export const ANC_MATERNITY_ACTIVITY_FIELDS = [
+  { key: "maternity_sha_discharges", label: "Maternity SHA discharges" },
+  { key: "maternity_cash_discharges", label: "Maternity CASH discharges" },
+  { key: "deliveries", label: "Number of deliveries" },
+  { key: "ambulating_mothers", label: "Ambulating mothers" },
+  { key: "maternity_referrals", label: "Maternity referrals" },
+  { key: "pending_discharge_ins", label: "Pending discharge-ins" },
+] as const;
+
 export const CASHIER_COLLECTION_MODES = [
   { key: "pochi_la_biashara", label: "POCHI LA BIASHARA" },
   { key: "kcb", label: "KCB" },

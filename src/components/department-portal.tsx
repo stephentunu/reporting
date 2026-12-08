@@ -15,6 +15,7 @@ import { buildDepartmentReportPdf } from "@/lib/department-report-pdf";
 import {
   CASHIER_COLLECTION_MODES,
   ANC_INSURANCE_MODES,
+  ANC_MATERNITY_ACTIVITY_FIELDS,
   DEPARTMENT_DETAILS,
   MCH_PAYMENT_MODES,
   parseMoney,
@@ -51,6 +52,7 @@ function metricRows(department: DepartmentRole, metrics: Record<string, number>)
       ["First ANCs", String(metrics["first_ancs"] ?? 0)],
       ["Revisits", String(metrics["revisits"] ?? 0)],
       ...ANC_INSURANCE_MODES.map((mode) => [mode, String(metrics[mode] ?? 0)] as [string, string]),
+      ...ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key, label }) => [label, String(metrics[key] ?? 0)] as [string, string]),
       ["MPESA collected", `KSh ${formatCurrency(metrics["mpesa_amount"] ?? 0)}`],
       ["CASH collected", `KSh ${formatCurrency(metrics["cash_amount"] ?? 0)}`],
       ["Total collection", `KSh ${formatCurrency(metrics["total_collection"] ?? 0)}`],
@@ -204,6 +206,7 @@ function DepartmentEntry({
   const [firstAncs, setFirstAncs] = useState(0);
   const [revisits, setRevisits] = useState(0);
   const [insuranceCounts, setInsuranceCounts] = useState<Record<string, number>>(() => Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, 0])));
+  const [maternityActivity, setMaternityActivity] = useState<Record<string, number>>(() => Object.fromEntries(ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key }) => [key, 0])));
   const [paymentCounts, setPaymentCounts] = useState<Record<string, number>>(() => Object.fromEntries(MCH_PAYMENT_MODES.map((mode) => [mode, 0])));
   const [collectionAmounts, setCollectionAmounts] = useState<Record<string, number>>(() => Object.fromEntries(CASHIER_COLLECTION_MODES.map(({ key }) => [key, 0])));
   const [departmentCollections, setDepartmentCollections] = useState({ mpesa: 0, cash: 0 });
@@ -231,6 +234,7 @@ function DepartmentEntry({
           firstAncs,
           revisits,
           insuranceCounts,
+          maternityActivity,
           mpesaAmount: departmentCollections.mpesa,
           cashAmount: departmentCollections.cash,
         } : {}),
@@ -296,6 +300,15 @@ function DepartmentEntry({
                 <MoneyField label="MPESA collected" value={departmentCollections.mpesa} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, mpesa: value }))} />
                 <MoneyField label="CASH collected" value={departmentCollections.cash} onChange={(value) => setDepartmentCollections((amounts) => ({ ...amounts, cash: value }))} />
                 <div className="flex flex-col justify-center bg-muted p-3"><span className="text-xs font-semibold uppercase text-muted-foreground">Total collection</span><span className="mt-1 text-lg font-bold tabular-nums">KSh {formatCurrency(departmentCollectionTotal)}</span></div>
+              </div>
+            </section>
+            <section className="space-y-3 border-t border-border pt-4">
+              <div>
+                <h4 className="text-sm font-semibold">Maternity activity</h4>
+                <p className="mt-1 text-xs text-muted-foreground">Pending discharge-ins are mothers ready to leave but still awaiting payment or another requirement.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                {ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key, label }) => <NumberField key={key} label={label} value={maternityActivity[key] ?? 0} onChange={(value) => setMaternityActivity((activity) => ({ ...activity, [key]: value }))} />)}
               </div>
             </section>
           </div>}

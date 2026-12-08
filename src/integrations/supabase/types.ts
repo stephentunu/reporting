@@ -16,12 +16,18 @@ export type Database = {
     Tables: {
       anc_reports: {
         Row: {
+          ambulating_mothers: number
           cash_amount: number
           created_at: string
+          deliveries: number
           first_ancs: number
           id: string
           insurance_counts: NonNullable<Json>
+          maternity_cash_discharges: number
+          maternity_referrals: number
+          maternity_sha_discharges: number
           mpesa_amount: number
+          pending_discharge_ins: number
           remarks: string | null
           report_date: string
           reporter_name: string
@@ -32,12 +38,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ambulating_mothers?: number
           cash_amount?: number
           created_at?: string
+          deliveries?: number
           first_ancs?: number
           id?: string
           insurance_counts?: NonNullable<Json>
+          maternity_cash_discharges?: number
+          maternity_referrals?: number
+          maternity_sha_discharges?: number
           mpesa_amount?: number
+          pending_discharge_ins?: number
           remarks?: string | null
           report_date: string
           reporter_name: string
@@ -47,12 +59,18 @@ export type Database = {
           total_patients?: number
         }
         Update: {
+          ambulating_mothers?: number
           cash_amount?: number
           created_at?: string
+          deliveries?: number
           first_ancs?: number
           id?: string
           insurance_counts?: NonNullable<Json>
+          maternity_cash_discharges?: number
+          maternity_referrals?: number
+          maternity_sha_discharges?: number
           mpesa_amount?: number
+          pending_discharge_ins?: number
           remarks?: string | null
           report_date?: string
           reporter_name?: string

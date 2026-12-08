@@ -12,6 +12,7 @@ import {
 import {
   CASHIER_COLLECTION_MODES,
   ANC_INSURANCE_MODES,
+  ANC_MATERNITY_ACTIVITY_FIELDS,
   MCH_PAYMENT_MODES,
   totalMoney,
   totalPatients,
@@ -105,6 +106,7 @@ export interface DepartmentReportInput {
   cashAmount?: number;
   collectionAmounts?: Record<string, number>;
   pendingCharges?: number;
+  maternityActivity?: Record<string, number>;
 }
 
 export async function insertReceptionReport(input: ReceptionReportInput): Promise<ReceptionReportRecord> {
@@ -181,6 +183,7 @@ export async function insertDepartmentReport(
     const firstAncs = input.firstAncs ?? 0;
     const revisits = input.revisits ?? 0;
     const insuranceCounts = input.insuranceCounts ?? {};
+    const maternityActivity = input.maternityActivity ?? {};
     const mpesaAmount = input.mpesaAmount ?? 0;
     const cashAmount = input.cashAmount ?? 0;
     const totalCollection = totalMoney([mpesaAmount, cashAmount]);
@@ -192,6 +195,12 @@ export async function insertDepartmentReport(
         revisits,
         total_patients: totalPatients([firstAncs, revisits]),
         insurance_counts: insuranceCounts as unknown as NonNullable<Json>,
+        maternity_sha_discharges: maternityActivity["maternity_sha_discharges"] ?? 0,
+        maternity_cash_discharges: maternityActivity["maternity_cash_discharges"] ?? 0,
+        deliveries: maternityActivity["deliveries"] ?? 0,
+        ambulating_mothers: maternityActivity["ambulating_mothers"] ?? 0,
+        maternity_referrals: maternityActivity["maternity_referrals"] ?? 0,
+        pending_discharge_ins: maternityActivity["pending_discharge_ins"] ?? 0,
         mpesa_amount: mpesaAmount,
         cash_amount: cashAmount,
         total_collection: totalCollection,
@@ -210,6 +219,7 @@ export async function insertDepartmentReport(
         first_ancs: data.first_ancs,
         revisits: data.revisits,
         ...Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, insuranceCounts[mode] ?? 0])),
+        ...Object.fromEntries(ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key }) => [key, data[key]])),
         mpesa_amount: data.mpesa_amount,
         cash_amount: data.cash_amount,
         total_collection: data.total_collection,
@@ -307,6 +317,7 @@ export async function listDepartmentReports(department: DepartmentRole): Promise
         first_ancs: row.first_ancs,
         revisits: row.revisits,
         ...Object.fromEntries(ANC_INSURANCE_MODES.map((mode) => [mode, Number((row.insurance_counts as Record<string, Json> | null)?.[mode]) || 0])),
+        ...Object.fromEntries(ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key }) => [key, row[key]])),
         mpesa_amount: row.mpesa_amount,
         cash_amount: row.cash_amount,
         total_collection: row.total_collection,

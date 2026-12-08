@@ -16,6 +16,7 @@ import {
   sumInpatientActivity,
 } from "@/lib/portal-logic";
 import {
+  ANC_MATERNITY_ACTIVITY_FIELDS,
   ANC_INSURANCE_MODES,
   CASHIER_COLLECTION_MODES,
   MCH_PAYMENT_MODES,
@@ -136,6 +137,17 @@ describe("Department report totals", () => {
   it("uses ANC insurance categories matching MCH and totals MPESA with CASH", () => {
     expect(ANC_INSURANCE_MODES).toEqual(MCH_PAYMENT_MODES);
     expect(totalMoney([1450.25, 300.75])).toBe(1751);
+  });
+
+  it("includes all requested ANC maternity activity counts", () => {
+    expect(ANC_MATERNITY_ACTIVITY_FIELDS.map(({ key, label }) => [key, label])).toEqual([
+      ["maternity_sha_discharges", "Maternity SHA discharges"],
+      ["maternity_cash_discharges", "Maternity CASH discharges"],
+      ["deliveries", "Number of deliveries"],
+      ["ambulating_mothers", "Ambulating mothers"],
+      ["maternity_referrals", "Maternity referrals"],
+      ["pending_discharge_ins", "Pending discharge-ins"],
+    ]);
   });
 
   it("keeps claims inpatient fields distinct and uses the corrected pre-auth label", () => {
