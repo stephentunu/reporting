@@ -98,11 +98,11 @@ export function PortalShell({
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="truncate text-muted-foreground">{activeDef.label}</span>
             </div>
-            <div className="flex items-center gap-3">
-              <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", accentNav[accent].badge)}>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <span className={cn("hidden rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex", accentNav[accent].badge)}>
                 {roleLabel.toUpperCase()}
               </span>
-              <Button variant="ghost" size="sm" onClick={signOut}>
+              <Button variant="ghost" size="sm" onClick={signOut} className="shrink-0">
                 <LogOut className="mr-1 h-4 w-4" />
                 Sign out
               </Button>

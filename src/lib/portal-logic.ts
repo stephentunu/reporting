@@ -120,6 +120,7 @@ export const ADMISSION_CATEGORIES = [
   "SHA Mwalimu",
   "SHA Usalama",
   "Civil Servants",
+  "SHIF",
   "Britam",
   "Definite",
   "Cash",

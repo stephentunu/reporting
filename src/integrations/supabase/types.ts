@@ -112,6 +112,8 @@ export type Database = {
       cashier_reports: {
         Row: {
           ambulance_till: number
+          birth_certificate_till: number
+          cash: number
           created_at: string
           id: string
           kcb: number
@@ -127,6 +129,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ambulance_till?: number
+          birth_certificate_till?: number
+          cash?: number
           created_at?: string
           id?: string
           kcb?: number
@@ -141,6 +145,8 @@ export type Database = {
         }
         Update: {
           ambulance_till?: number
+          birth_certificate_till?: number
+          cash?: number
           created_at?: string
           id?: string
           kcb?: number

@@ -6,7 +6,7 @@ export const DEPARTMENT_DETAILS: Record<DepartmentRole, { label: string; portalN
   cashier: { label: "Cashier", portalName: "Cashier Portal" },
 };
 
-export const MCH_PAYMENT_MODES = ["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE"] as const;
+export const MCH_PAYMENT_MODES = ["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE", "SHA MWALIMU"] as const;
 export const ANC_INSURANCE_MODES = MCH_PAYMENT_MODES;
 export type MchPaymentMode = (typeof MCH_PAYMENT_MODES)[number];
 
@@ -24,6 +24,8 @@ export const CASHIER_COLLECTION_MODES = [
   { key: "kcb", label: "KCB" },
   { key: "ambulance_till", label: "AMBULANCE TILL" },
   { key: "send_money", label: "SEND MONEY" },
+  { key: "birth_certificate_till", label: "BIRTH CERTIFICATE TILL" },
+  { key: "cash", label: "CASH" },
 ] as const;
 
 export function totalPatients(counts: number[]): number {

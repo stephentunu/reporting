@@ -135,9 +135,9 @@ function ClaimsPortal() {
 
 function MetricCard({ label, value, sub }: { label: string; value: string | number; sub: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">{value}</p>
+    <div className="min-w-0 rounded-lg border border-border bg-card p-3.5 shadow-sm sm:p-4">
+      <p className="break-words text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
     </div>
   );
@@ -164,7 +164,7 @@ function Dashboard({
         <p className="text-sm text-muted-foreground">Portal status, daily totals and claims audit activity.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <MetricCard label="Outpatient claimed" value={outClaimed} sub={`Today · ${today}`} />
         <MetricCard label="Outpatient pending" value={outPending} sub="Portal balance today" />
         <MetricCard label="Inpatient claimed" value={inClaimed} sub={`Today · ${today}`} />
@@ -176,39 +176,73 @@ function Dashboard({
         <div className="border-b border-border px-4 py-3">
           <h3 className="text-sm font-semibold">Recent submissions</h3>
         </div>
-        <table className="w-full text-sm">
-          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 text-left font-semibold">Submission date</th>
-              <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
-              <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
-              <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
-              <th className="px-4 py-2 text-right font-semibold">In. pending</th>
-              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
-              <th className="px-4 py-2 text-left font-semibold">Generated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reports.slice(0, 5).map((r) => (
-              <tr key={r.id} className="border-t border-border">
-                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
-                <td className="px-4 py-2.5">{r.officer_name}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{formatTimestamp(r.created_at)}</td>
-              </tr>
-            ))}
-            {reports.length === 0 && (
+        <div className="divide-y divide-border md:hidden">
+          {reports.slice(0, 5).map((r) => (
+            <div key={r.id} className="space-y-2.5 p-4 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="font-semibold text-foreground">{r.report_date}</span>
+                <span className="text-xs text-muted-foreground">{formatTimestamp(r.created_at)}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Submitted by <span className="font-medium text-foreground">{r.officer_name}</span></p>
+              <div className="grid grid-cols-2 gap-2 rounded-md bg-muted/50 p-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Out. claimed</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.outpatient_claimed_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Out. pending</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.outpatient_pending_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">In. claimed</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.inpatient_claimed_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">In. pending</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.inpatient_pending_total}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+          {reports.length === 0 && (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">No claims reports submitted yet.</p>
+          )}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  No claims reports submitted yet.
-                </td>
+                <th className="px-4 py-2 text-left font-semibold">Submission date</th>
+                <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
+                <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
+                <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
+                <th className="px-4 py-2 text-right font-semibold">In. pending</th>
+                <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+                <th className="px-4 py-2 text-left font-semibold">Generated</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {reports.slice(0, 5).map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
+                  <td className="px-4 py-2.5">{r.officer_name}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{formatTimestamp(r.created_at)}</td>
+                </tr>
+              ))}
+              {reports.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    No claims reports submitted yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
@@ -276,7 +310,7 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
   ) => (
     <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
@@ -285,75 +319,86 @@ function EntryForm({ onSaved }: { onSaved: () => void }) {
           Add row
         </Button>
       </div>
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className="px-4 py-2 text-left font-semibold">Insurance Type</th>
-            <th className="px-4 py-2 text-right font-semibold">Claimed (per day)</th>
-            <th className="px-4 py-2 text-right font-semibold">Pending (portal balance)</th>
-            <th className="w-10 px-2 py-2" aria-label="Remove row" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="border-t border-border">
-              <td className="px-4 py-2">
-                <Select value={row.insurance} onValueChange={(value) => updateRow(setter, index, { insurance: value })}>
-                  <SelectTrigger className="w-full md:w-56" aria-label={`Insurance type row ${index + 1}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INSURANCE_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </td>
-              <td className="px-4 py-2 text-right">
-                <Input
-                  type="number"
-                  min={0}
-                  value={row.claimed}
-                  aria-label={`Claimed count row ${index + 1}`}
-                  onChange={(e) => updateRow(setter, index, { claimed: parseCount(e.target.value) })}
-                  className="ml-auto w-28 text-right tabular-nums"
-                />
-              </td>
-              <td className="px-4 py-2 text-right">
-                <Input
-                  type="number"
-                  min={0}
-                  value={row.pending}
-                  aria-label={`Pending count row ${index + 1}`}
-                  onChange={(e) => updateRow(setter, index, { pending: parseCount(e.target.value) })}
-                  className="ml-auto w-28 text-right tabular-nums"
-                />
-              </td>
-              <td className="px-2 py-2 text-center">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove row ${index + 1}`}
-                  disabled={rows.length <= 1}
-                  onClick={() => removeRow(setter, index)}
-                >
-                  <Trash2 className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="border-t border-border bg-muted/60">
-          <tr>
-            <td className="px-4 py-2.5 font-bold">Subtotals</td>
-            <td className="px-4 py-2.5 text-right font-bold tabular-nums">{totals.claimed}</td>
-            <td className="px-4 py-2.5 text-right font-bold tabular-nums">{totals.pending}</td>
-            <td />
-          </tr>
-        </tfoot>
-      </table>
+      <div className="hidden bg-muted px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_8.5rem_8.5rem_2.5rem] md:items-center md:gap-3">
+        <span>Insurance Type</span>
+        <span className="text-right">Claimed (per day)</span>
+        <span className="text-right">Pending (portal balance)</span>
+        <span className="sr-only">Remove row</span>
+      </div>
+      <div className="divide-y divide-border">
+        {rows.map((row, index) => (
+          <div
+            key={index}
+            className="relative grid grid-cols-2 items-end gap-3 p-4 md:grid-cols-[minmax(0,1fr)_8.5rem_8.5rem_2.5rem] md:items-center md:px-4 md:py-2"
+          >
+            <div className="col-span-2 min-w-0 space-y-1.5 md:col-span-1 md:space-y-0">
+              <div className="flex items-center pr-10 md:hidden">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Insurance Type · Row {index + 1}
+                </span>
+              </div>
+              <Select value={row.insurance} onValueChange={(value) => updateRow(setter, index, { insurance: value })}>
+                <SelectTrigger className="w-full md:w-56" aria-label={`Insurance type row ${index + 1}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INSURANCE_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-0 space-y-1.5 md:space-y-0">
+              <Label className="text-xs text-muted-foreground md:hidden">Claimed (per day)</Label>
+              <Input
+                type="number"
+                min={0}
+                value={row.claimed}
+                aria-label={`Claimed count row ${index + 1}`}
+                onChange={(e) => updateRow(setter, index, { claimed: parseCount(e.target.value) })}
+                className="w-full text-right tabular-nums md:ml-auto md:w-28"
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5 md:space-y-0">
+              <Label className="text-xs text-muted-foreground md:hidden">Pending (portal balance)</Label>
+              <Input
+                type="number"
+                min={0}
+                value={row.pending}
+                aria-label={`Pending count row ${index + 1}`}
+                onChange={(e) => updateRow(setter, index, { pending: parseCount(e.target.value) })}
+                className="w-full text-right tabular-nums md:ml-auto md:w-28"
+              />
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-2.5 top-2.5 h-8 w-8 md:static md:h-9 md:w-9 md:justify-self-center"
+              aria-label={`Remove row ${index + 1}`}
+              disabled={rows.length <= 1}
+              onClick={() => removeRow(setter, index)}
+            >
+              <Trash2 className="h-4 w-4 text-muted-foreground" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-border bg-muted/60 px-4 py-3 text-sm md:grid md:grid-cols-[minmax(0,1fr)_8.5rem_8.5rem_2.5rem] md:items-center md:gap-3 md:py-2.5">
+        <span className="mb-2 block font-bold md:mb-0">Subtotals</span>
+        <div className="grid grid-cols-2 gap-3 md:contents">
+          <div className="flex items-center justify-between gap-2 md:block md:text-right">
+            <span className="text-xs text-muted-foreground md:hidden">Claimed</span>
+            <span className="font-bold tabular-nums">{totals.claimed}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 md:block md:text-right">
+            <span className="text-xs text-muted-foreground md:hidden">Pending</span>
+            <span className="font-bold tabular-nums">{totals.pending}</span>
+          </div>
+        </div>
+        <span className="hidden md:block" />
+      </div>
     </section>
   );
 
@@ -613,9 +658,9 @@ function HistoryView({
               {summaryReports.length} report{summaryReports.length === 1 ? "" : "s"} included.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <Select value={period} onValueChange={(value) => setPeriod(value as ReportPeriod)}>
-              <SelectTrigger className="w-56" aria-label="Summary period">
+              <SelectTrigger className="w-full sm:w-56" aria-label="Summary period">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -627,7 +672,7 @@ function HistoryView({
               </SelectContent>
             </Select>
             <Button
-              className="bg-medical-blue text-medical-blue-foreground hover:bg-medical-blue/90"
+              className="w-full bg-medical-blue text-medical-blue-foreground hover:bg-medical-blue/90 sm:w-auto"
               onClick={() => void openSummary()}
               disabled={summaryBuilding}
             >
@@ -638,60 +683,119 @@ function HistoryView({
         </div>
       </section>
       <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <table className="w-full text-sm">
-          <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2 text-left font-semibold">Submission date</th>
-              <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
-              <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
-              <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
-              <th className="px-4 py-2 text-right font-semibold">In. pending</th>
-              <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
-              <th className="px-4 py-2 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reports.map((r) => (
-              <tr key={r.id} className="border-t border-border">
-                <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
-                <td className="px-4 py-2.5">
-                  {r.officer_name}
-                  <span className="ml-1 text-xs text-muted-foreground">({r.officer_id})</span>
-                </td>
-                <td className="px-4 py-2.5 text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button variant="outline" size="sm" onClick={() => void open(r, "preview")}>
-                      View PDF
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
-                      <FileDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Delete report dated ${r.report_date}`}
-                      onClick={() => setDeleteTarget(r)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {reports.length === 0 && (
+        <div className="divide-y divide-border md:hidden">
+          {reports.map((r) => (
+            <div key={r.id} className="space-y-3 p-4 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="font-semibold text-foreground">{r.report_date}</span>
+                <span className="text-xs text-muted-foreground">
+                  {r.officer_name} ({r.officer_id})
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 rounded-md bg-muted/50 p-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Out. claimed</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.outpatient_claimed_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Out. pending</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.outpatient_pending_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">In. claimed</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.inpatient_claimed_total}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">In. pending</span>
+                  <span className="font-semibold tabular-nums text-foreground">{r.inpatient_pending_total}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => void open(r, "preview")}>
+                  View PDF
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={`Download report dated ${r.report_date}`}
+                  onClick={() => void open(r, "download")}
+                >
+                  <FileDown className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  aria-label={`Delete report dated ${r.report_date}`}
+                  onClick={() => setDeleteTarget(r)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+          {reports.length === 0 && (
+            <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+              No submissions yet — generate your first claims report from the Daily Claims Entry tab.
+            </p>
+          )}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                  No submissions yet — generate your first claims report from the Daily Claims Entry tab.
-                </td>
+                <th className="px-4 py-2 text-left font-semibold">Submission date</th>
+                <th className="px-4 py-2 text-right font-semibold">Out. claimed</th>
+                <th className="px-4 py-2 text-right font-semibold">Out. pending</th>
+                <th className="px-4 py-2 text-right font-semibold">In. claimed</th>
+                <th className="px-4 py-2 text-right font-semibold">In. pending</th>
+                <th className="px-4 py-2 text-left font-semibold">Submitted by</th>
+                <th className="px-4 py-2 text-right font-semibold">Actions</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {reports.map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="px-4 py-2.5 font-medium">{r.report_date}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_claimed_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.outpatient_pending_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_claimed_total}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{r.inpatient_pending_total}</td>
+                  <td className="px-4 py-2.5">
+                    {r.officer_name}
+                    <span className="ml-1 text-xs text-muted-foreground">({r.officer_id})</span>
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" size="sm" onClick={() => void open(r, "preview")}>
+                        View PDF
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => void open(r, "download")}>
+                        <FileDown className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        aria-label={`Delete report dated ${r.report_date}`}
+                        onClick={() => setDeleteTarget(r)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {reports.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
+                    No submissions yet — generate your first claims report from the Daily Claims Entry tab.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
       <DeleteReportDialog
         open={deleteTarget !== null}

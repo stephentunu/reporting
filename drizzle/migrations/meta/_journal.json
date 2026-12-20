@@ -43,6 +43,13 @@
       "when": 1796718760603,
       "tag": "0005_anc_maternity_activity_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797778783850,
+      "tag": "0006_cashier_birth_cert_till_and_cash",
+      "breakpoints": true
     }
   ]
 }

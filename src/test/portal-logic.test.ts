@@ -53,9 +53,11 @@ describe("Portal authentication", () => {
 });
 
 describe("Reception categories", () => {
-  it("offers Cash and Other alongside the insurance types for admissions and outpatients", () => {
+  it("offers SHIF, Cash and Other alongside the insurance types for admissions and outpatients", () => {
+    expect(ADMISSION_CATEGORIES).toContain("SHIF");
     expect(ADMISSION_CATEGORIES).toContain("Cash");
     expect(ADMISSION_CATEGORIES).toContain("Other");
+    expect(OUTPATIENT_CATEGORIES).toContain("SHIF");
     expect(OUTPATIENT_CATEGORIES).toContain("Cash");
     expect(OUTPATIENT_CATEGORIES).toContain("Other");
   });
@@ -129,13 +131,14 @@ describe("Department report totals", () => {
     expect(totalPatients([7, 13])).toBe(20);
   });
 
-  it("includes all seven requested MCH payment modes", () => {
-    expect(MCH_PAYMENT_MODES).toEqual(["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE"]);
-    expect(totalPatients([2, 3, 5, 7, 11, 13, 17])).toBe(58);
+  it("includes all eight requested MCH payment modes", () => {
+    expect(MCH_PAYMENT_MODES).toEqual(["PHC", "SHIF", "BRITAM", "CASH", "USALAMA", "CIVIL", "DEFINITE", "SHA MWALIMU"]);
+    expect(totalPatients([2, 3, 5, 7, 11, 13, 17, 19])).toBe(77);
   });
 
-  it("uses ANC insurance categories matching MCH and totals MPESA with CASH", () => {
+  it("uses ANC insurance categories matching MCH including SHA MWALIMU and totals MPESA with CASH", () => {
     expect(ANC_INSURANCE_MODES).toEqual(MCH_PAYMENT_MODES);
+    expect(ANC_INSURANCE_MODES).toContain("SHA MWALIMU");
     expect(totalMoney([1450.25, 300.75])).toBe(1751);
   });
 
@@ -186,8 +189,10 @@ describe("Department report totals", () => {
       "KCB",
       "AMBULANCE TILL",
       "SEND MONEY",
+      "BIRTH CERTIFICATE TILL",
+      "CASH",
     ]);
-    expect(totalMoney([1250.5, 299.25, 50, 0.25])).toBe(1600);
+    expect(totalMoney([1250.5, 299.25, 50, 0.25, 200, 150])).toBe(1950);
   });
 
   it("rejects negative or invalid money values and rounds cents", () => {
